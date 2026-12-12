@@ -1,7 +1,7 @@
 {
   "name": "dsh-next-festival",
-  "version": "0.1.0",
-  "description": "Shows the soonest festival across the regions you pick in a positionable floating badge, with a countdown",
+  "version": "0.2.0",
+  "description": "Next festival or solar term across the regions you pick, with a countdown, in the conversation header",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -26,6 +26,7 @@
     "holiday",
     "calendar",
     "countdown",
+    "solar-term",
     "ui"
   ],
   "author": "yinqiang (https://github.com/yinqiang)",

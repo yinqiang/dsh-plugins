@@ -2,17 +2,17 @@
 
 ## 背景与目标
 
-参考 `packages/dsh-solar-term/` 新增一个节日插件：在对话页左上角显示**所选地区的下一个节日**及倒计时；提供设置页面让用户选择国家／地区。首版覆盖中国大陆、香港、澳门、台湾、美国、英国、新加坡、马来西亚共 8 个地区，包含传统节日与民族节日。
+参考 `packages/dsh-solar-term/` 新增一个节日插件：在对话页左上角显示**所选地区的下一个节日**及倒计时；提供设置页面让用户选择国家／地区。首版覆盖中国大陆、香港、澳门、台湾、美国、英国、新加坡、马来西亚共 8 个地区，包含传统节日与民族节日。后续把 `dsh-solar-term` 的二十四节气算法并入本包，只保留这一个插件。
 
 ## 已确认的决定
 
 1. 8 个地区一次做齐；依赖藏历、傣历、印度历、月相观测的节日允许用官方年份表或历法估算，但必须在 UI 与 README 中标注「约 / 以官方公告为准」，不编造精确日期。
-2. 徽标注册为 `shell.overlay` 的独立 list entry，渲染成窗口右下角浮层；**不占用** `conversation.header.leading`（那是 `dsh-solar-term` 已占用的 single 槽，两个插件共用会互相顶掉）。两个插件显示完全独立、互不影响。
+2. 徽标注册在 `conversation.header.leading`（原 `dsh-solar-term` 的位置，single 槽），固定左上角、不可拖拽。合并后删除 `dsh-solar-term` 包并从 profile 卸载，该槽只由一个插件占用。
 3. 设置区放到**插件自己的详情页**：侧栏 `Plugins` → 已安装 → `dsh-next-festival` → 「节日地区」。不用 `settings.general.item`。
 
 ## 依据（已验证）
 
-- `dsh-solar-term`：`lib/client.js` 的 lazy-CJS 形状、`--dsw-alias-*` 主题 token、`data-dsh-*` 作用域样式；Host 半是空 `apply`。它占用的 `conversation.header.leading` 是 single 槽，本插件不碰。
+- `dsh-solar-term`（已合并后删除）：`lib/client.js` 的 lazy-CJS 形状、VSOP87D 截断级数、`sunLongitude`/`solveLongitude`/`termWindow`、`TERMS`/`SEASON_COLORS`、`--dsw-alias-*` 主题 token、`data-dsh-*` 作用域样式；Host 半是空 `apply`。
 - `dsh-theme-picker`：`ctx.locale.register(NS, DICTIONARIES)`、`useSyncExternalStore` 共享 store、`localStorage` 持久化、设置行自带的 chip 控件与 CSS 前缀。
 - `@deepseek-ai/dsh-client-ui-plugin-manager`：
   - `src/client/PluginManagerPage.tsx:822` — `renderSlot('plugins.bundle.config', { view: 'page' }, { entryKey: pkg.name })`，配置区位于 bundle 详情页描述与组件列表之间；
@@ -41,7 +41,7 @@ icon.svg                原创图标
 README.md / README.zh.md
 ```
 
-`dsh.client.inject` 为空（与 `dsh-theme-picker` 一致），两个 slot 都靠 `ctx.slots.inject` 等待声明：`shell.overlay` 由 `dsh-client-ui-layout` 的 AppFrame 声明，`plugins.bundle.config` 由 Plugins 页面延迟声明。不列 inject 也避免某个 UI 包缺失时整个插件不激活。
+`dsh.client.inject` 为空（与 `dsh-theme-picker` 一致），两个 slot 都靠 `ctx.slots.inject` 等待声明：`conversation.header.leading` 由 `dsh-client-ui-conversation` 声明，`plugins.bundle.config` 由 Plugins 页面延迟声明。不列 inject 也避免某个 UI 包缺失时整个插件不激活。
 
 ## 节日数据
 
@@ -66,18 +66,19 @@ README.md / README.zh.md
 3. 按年缓存展开结果；组件每 30 秒刷新一次，并在 `visibilitychange` 时立刻刷新，跨过零点自动换到下一个节日。
 4. 同一天多个节日时按类别优先级（法定 > 传统 > 民族 > 宗教）排序，hover 里列出其余同日节日。
 
-## 多选与位置配置
+## 多选与节气合并
 
-- 地区多选：chip 为 toggle，至少保留一个；徽标把所有选中地区今年＋明年的节日合并，按「还有几天」升序取唯一最近的一个，并标出该节日所属地区；hover 的后续节日也带地区名。
-- 位置配置：徽标用 `pointerdown/move/up` + `setPointerCapture` 自由拖动，松手时 `snapPosition` 比较到四条边的距离、吸附到最近边，另一轴位置保留并 clamp（边距 `MARGIN=18`）。聚焦后方向键每次微调 16px，同样吸附。位置存为 `{xRatio, yRatio, edge}` 视口比例，`pixelsFromRatio` 在挂载、位置变化和 `resize` 时换算回像素，窗口变小也不会跑出屏幕；旧四角字符串首次读取时迁移。
-- 持久化：`dsh-next-festival:regions`（JSON 数组）＋ `dsh-next-festival:position`（比例对象，由拖拽/键盘即时写入，不进草稿）；兼容旧单选键 `dsh-next-festival:region` 与旧四角位置字符串；非法值回退到 `['cn']` 与默认右下。
-- 草稿只有地区数组；位置改动即时保存。设置页的四角 chip 换成「拖动摆放」说明 + 「恢复默认位置」按钮；未保存提示、保存反馈、跨标签页同步沿用既有逻辑；预览按草稿计算。
+- 地区多选：chip 为 toggle，至少保留一个；徽标把所有选中地区今年＋明年的节日与 24 个节气合并，按「还有几天」升序取唯一最近的一个，并标出该日期所属地区；hover 的后续日期也带地区名。
+- 节气合并（取代 `dsh-solar-term`）：VSOP87D 截断级数 + 牛顿迭代求太阳视黄经每 15° 的交节时刻，扣 ΔT；`TERM_FESTIVALS` 由 `TERMS` 生成，用 `term:<index>` 规则给出每个地区当年的 24 个节气日期。`KIND_RANK` 里节气排最后，同日时节日优先；节气配色按季节。
+- 精确时刻：`termWindow(now)` 给出当前节气、下一节气及二者的毫秒时刻，`stamp` 格式化到分钟，`offsetLabel` 给出 UTC 偏移；这些信息进入 hover 与 aria-label，弥补「当前节气」不再常驻。
+- 持久化：只有 `dsh-next-festival:regions`（JSON 数组）；兼容旧单选键 `dsh-next-festival:region`；非法值回退 `['cn']`。位置模型（比例、吸附、拖拽）整体移除。
+- 草稿只有地区数组；设置页去掉位置说明与「恢复默认位置」按钮；未保存提示、保存反馈、跨标签页同步沿用既有逻辑；预览按草稿计算。
 
 ## UI
 
-- **徽标**：`shell.overlay` 的独立 list entry，右下角固定浮层（`position:fixed`），主行节日名 + 日期（近似时「约」贴在日期旁），次行地区名 +「还有 N 天 / 就是今天」；左侧竖条按类别着色；`tabIndex`/`role`/`aria-label` 让地区、类别、当地日历日、后续节日与近似说明对键盘和读屏可达，hover 再给出同样信息。CSS 全部在 bundle 的 `css` 数组里，类名前缀 `.dsh-nf-`，容器带 `data-dsh-next-festival`，颜色只用 `--dsw-alias-*` token。
+- **徽标**：`conversation.header.leading` 的 single 槽，header 文档流内，主行节日／节气名 + 日期（近似时「约」贴在日期旁），次行地区名 +「还有 N 天 / 就是今天」；左侧竖条按类别着色，节气按季节着色并带 `data-season`；`tabIndex`/`role`/`aria-label` 让地区、类别、当地日历日、后续日期、当前节气与下一节气的精确交节时刻对键盘和读屏可达，hover 再给出同样信息。CSS 全部在 bundle 的 `css` 数组里，类名前缀 `.dsh-nf-`，容器带 `data-dsh-next-festival`，颜色只用 `--dsw-alias-*` token。
 - **设置区**：`plugins.bundle.config`，`key: 'dsh-next-festival'`，`locale: NS`。标题「节日地区 / Festival region」+ 说明 + 8 个 chip（大中华／其它两组）+ 当前值；暂存 draft + 「保存」按钮，未保存时显示提示，保存后用独立状态行反馈并定时清除；跨标签页变更通过 `externalAt` 提示而不静默覆盖草稿；离开页面丢弃未保存的选择，符合 Plugins 页面「只有保存才写入」的惯例。
-- **共享状态**：模块级 store（`subscribe` / `getSnapshot` / `setRegion`），写入 `localStorage: 'dsh-next-festival:region'`；设置区与徽标都通过 `useSyncExternalStore` 订阅，保存后即时联动；监听 `storage` 事件同步其它标签页。默认 `cn`。
+- **共享状态**：模块级 store（`subscribe` / `getSnapshot` / `setRegions`），写入 `localStorage: 'dsh-next-festival:regions'`（数组）；设置区与徽标都通过 `useSyncExternalStore` 订阅，保存后即时联动；监听 `storage` 事件同步其它标签页。默认 `cn`。
 
 ## 误差与降级
 

@@ -36,18 +36,8 @@ window.__ModuleLoader__.load({
 		const NS = "next-festival";
 		const LEGACY_KEY = "dsh-next-festival:region";
 		const REGIONS_KEY = "dsh-next-festival:regions";
-		const POSITION_KEY = "dsh-next-festival:position";
-		const EDGES = ["left", "right", "top", "bottom"];
-		const DEFAULT_POSITION = { xRatio: 1, yRatio: 1, edge: "bottom" };
-		const MARGIN = 18;
-		const LEGACY_CORNERS = {
-			"top-left": { xRatio: 0, yRatio: 0, edge: "left" },
-			"top-right": { xRatio: 1, yRatio: 0, edge: "right" },
-			"bottom-left": { xRatio: 0, yRatio: 1, edge: "left" },
-			"bottom-right": { xRatio: 1, yRatio: 1, edge: "right" }
-		};
 		const STYLE_ID = PLUGIN_ID + "/style.css";
-		const OVERLAY_SLOT = "shell.overlay";
+		const HEADER_SLOT = "conversation.header.leading";
 		const CONFIG_SLOT = "plugins.bundle.config";
 		const DAY_MS = 86400000;
 		const UNIX_EPOCH_JD = 2440587.5;
@@ -66,7 +56,7 @@ window.__ModuleLoader__.load({
 		];
 		const REGION_IDS = REGIONS.map(function (r) { return r.id; });
 		const DEFAULT_REGIONS = ["cn"];
-		const KIND_RANK = { public: 0, traditional: 1, ethnic: 2, religious: 3 };
+		const KIND_RANK = { public: 0, traditional: 1, ethnic: 2, religious: 3, term: 4 };
 		const KIND_COLORS = { public: "#c94f45", traditional: "#c99a3f", ethnic: "#5f9e6e", religious: "#8a72b5" };
 		//#endregion
 
@@ -139,7 +129,6 @@ window.__ModuleLoader__.load({
 				f("cny", "春节", "Chinese New Year", "traditional", "lunar:1-1"),
 				f("lantern", "元宵节", "Lantern Festival", "traditional", "lunar:1-15"),
 				f("longtaitou", "二月二", "Longtaitou Festival", "traditional", "lunar:2-2"),
-				f("qingming", "清明节", "Qingming Festival", "traditional", "solar:qingming"),
 				f("sanyuesan", "三月三", "Zhuang Sanyuesan Festival", "ethnic", "lunar:3-3"),
 				f("labour", "劳动节", "Labour Day", "public", "fixed:05-01"),
 				f("dragonboat", "端午节", "Dragon Boat Festival", "traditional", "lunar:5-5"),
@@ -150,7 +139,6 @@ window.__ModuleLoader__.load({
 				f("national", "国庆节", "National Day", "public", "fixed:10-01"),
 				f("chongyang", "重阳节", "Double Ninth Festival", "traditional", "lunar:9-9"),
 				f("laba", "腊八节", "Laba Festival", "traditional", "lunar:12-8"),
-				f("dongzhi", "冬至", "Winter Solstice", "traditional", "solar:dongzhi"),
 				f("eve", "除夕", "Chinese New Year's Eve", "traditional", "lunarEve"),
 				f("eid", "开斋节", "Eid al-Fitr", "ethnic", "islamic:10-1", { years: ISLAMIC_DATES.eid, approx: false }),
 				f("adha", "古尔邦节", "Eid al-Adha", "ethnic", "islamic:12-10", { years: ISLAMIC_DATES.adha, approx: false }),
@@ -165,7 +153,6 @@ window.__ModuleLoader__.load({
 				f("cny2", "年初二", "Second Day of Lunar New Year", "public", "lunar:1-2"),
 				f("lantern", "元宵節", "Lantern Festival", "traditional", "lunar:1-15"),
 				f("tinhau", "天后誕", "Tin Hau Festival", "traditional", "lunar:3-23"),
-				f("qingming", "清明節", "Ching Ming Festival", "public", "solar:qingming"),
 				f("goodfriday", "耶穌受難節", "Good Friday", "public", "easter:-2"),
 				f("eastermonday", "復活節星期一", "Easter Monday", "public", "easter:1"),
 				f("buddha", "佛誕", "Buddha's Birthday", "public", "lunar:4-8"),
@@ -180,7 +167,6 @@ window.__ModuleLoader__.load({
 				f("chungyeung", "重陽節", "Chung Yeung Festival", "public", "lunar:9-9"),
 				f("christmas", "聖誕節", "Christmas Day", "public", "fixed:12-25"),
 				f("boxing", "節禮日", "Boxing Day", "public", "table", { years: TABLE_DATES.hkBoxing, fallback: "fixed:12-26", approx: false }),
-				f("dongzhi", "冬至", "Winter Solstice", "traditional", "solar:dongzhi"),
 				f("eve", "除夕", "Lunar New Year's Eve", "traditional", "lunarEve")
 			],
 			mo: [
@@ -189,7 +175,6 @@ window.__ModuleLoader__.load({
 				f("lantern", "元宵節", "Lantern Festival", "traditional", "lunar:1-15"),
 				f("goodfriday", "耶穌受難日", "Good Friday", "public", "easter:-2"),
 				f("holysat", "復活節前日", "Holy Saturday", "public", "easter:-1"),
-				f("qingming", "清明節", "Ching Ming Festival", "public", "solar:qingming"),
 				f("buddha", "佛誕", "Buddha's Birthday", "public", "lunar:4-8"),
 				f("labour", "勞動節", "Labour Day", "public", "fixed:05-01"),
 				f("dragonboat", "端午節", "Tuen Ng Festival", "public", "lunar:5-5"),
@@ -199,7 +184,6 @@ window.__ModuleLoader__.load({
 				f("allsouls", "追思節", "All Souls' Day", "public", "fixed:11-02"),
 				f("immaculate", "聖母無原罪瞻禮", "Feast of the Immaculate Conception", "public", "fixed:12-08"),
 				f("msar", "澳門特別行政區成立紀念日", "Macao SAR Establishment Day", "public", "fixed:12-20"),
-				f("dongzhi", "冬至", "Winter Solstice", "public", "solar:dongzhi"),
 				f("christmas", "聖誕節", "Christmas Day", "public", "fixed:12-25"),
 				f("eve", "除夕", "Lunar New Year's Eve", "traditional", "lunarEve")
 			],
@@ -212,7 +196,6 @@ window.__ModuleLoader__.load({
 				f("labour", "勞動節", "Labour Day", "public", "fixed:05-01"),
 				f("mazu", "媽祖誕辰", "Mazu's Birthday", "traditional", "lunar:3-23"),
 				f("children", "兒童節", "Children's Day", "public", "fixed:04-04"),
-				f("qingming", "清明節", "Tomb-Sweeping Day", "public", "solar:qingming"),
 				f("dragonboat", "端午節", "Dragon Boat Festival", "public", "lunar:5-5"),
 				f("zhongyuan", "中元普渡", "Ghost Festival", "traditional", "lunar:7-15"),
 				f("midautumn", "中秋節", "Mid-Autumn Festival", "public", "lunar:8-15"),
@@ -222,7 +205,6 @@ window.__ModuleLoader__.load({
 				f("double10", "雙十節", "Double Tenth Day", "public", "fixed:10-10"),
 				f("retrocession", "臺灣光復節", "Taiwan Retrocession Day", "traditional", "fixed:10-25"),
 				f("constitution", "行憲紀念日", "Constitution Day", "public", "fixed:12-25"),
-				f("dongzhi", "冬至", "Winter Solstice", "traditional", "solar:dongzhi"),
 				f("eve", "除夕", "Lunar New Year's Eve", "public", "lunarEve")
 			],
 			us: [
@@ -271,7 +253,6 @@ window.__ModuleLoader__.load({
 				f("goodfriday", "耶稣受难日", "Good Friday", "public", "easter:-2"),
 				f("labour", "劳动节", "Labour Day", "public", "fixed:05-01"),
 				f("vesak", "卫塞节", "Vesak Day", "public", "table", { years: TABLE_DATES.vesak, fallback: "lunar:4-15", approx: true }),
-				f("qingming", "清明节", "Qingming Festival", "traditional", "solar:qingming"),
 				f("zhongyuan", "中元节", "Hungry Ghost Festival", "traditional", "lunar:7-15"),
 				f("national", "国庆日", "National Day", "public", "fixed:08-09"),
 				f("midautumn", "中秋节", "Mid-Autumn Festival", "traditional", "lunar:8-15"),
@@ -301,6 +282,212 @@ window.__ModuleLoader__.load({
 		//#endregion
 
 		//#region calendar
+		//#region solar terms
+		/** TT − UT in seconds; flat enough around the 2020s for minute accuracy. */
+		const DELTA_T = 69;
+		/** Mean solar motion, degrees per day, used as the Newton step size. */
+		const SUN_SPEED = 0.9856473;
+		/** @param jd - Julian Day (UTC). @returns milliseconds since the Unix epoch. */
+		function jdToMillis(jd) { return (jd - UNIX_EPOCH_JD) * DAY_MS; }
+		/** @param millis - milliseconds since the Unix epoch. @returns the Julian Day. */
+		function millisToJd(millis) { return millis / DAY_MS + UNIX_EPOCH_JD; }
+		/** VSOP87D Earth heliocentric longitude, Meeus Table 32.a; amplitudes are 1e-8 rad. */
+		const VSOP_L = [
+			[[175347046,0,0],[3341656,4.6692568,6283.07585],[34894,4.6261,12566.1517],[3497,2.7441,5753.3849],
+			 [3418,2.8289,3.5231],[3136,3.6277,77713.7715],[2676,4.4181,7860.4194],[2343,6.1352,3930.2097],
+			 [1324,0.7425,11506.7698],[1273,2.0371,529.691],[1199,1.1096,1577.3435],[990,5.233,5884.927],
+			 [902,2.045,26.298],[857,3.508,398.149],[780,1.179,5223.694],[753,2.533,5507.553],
+			 [505,4.583,18849.228],[492,4.205,775.523],[357,2.92,0.067],[317,5.849,11790.629],
+			 [284,1.899,796.298],[271,0.315,10977.079],[243,0.345,5486.778],[206,4.806,2544.314],
+			 [205,1.869,5573.143],[202,2.458,6069.777],[156,0.833,213.299],[132,3.411,2942.463],
+			 [126,1.083,20.775],[115,0.645,0.98],[103,0.636,4694.003],[102,0.976,15720.839],
+			 [102,4.267,7.114],[99,6.21,2146.17],[98,0.68,155.42],[86,5.98,161000.69],
+			 [85,1.3,6275.96],[85,3.67,71430.7],[80,1.81,17260.15],[79,3.04,12036.46],
+			 [75,1.76,5088.63],[74,3.5,3154.69],[74,4.68,801.82],[70,0.83,9437.76],
+			 [62,3.98,8827.39],[61,1.82,7084.9],[57,2.78,6286.6],[56,4.39,14143.5],
+			 [56,3.47,6279.55],[52,0.19,12139.55],[52,1.33,1748.02],[51,0.28,5856.48],
+			 [49,0.49,1194.45],[41,5.37,8429.24],[41,2.4,19651.05],[39,6.17,10447.39],
+			 [37,6.04,10213.29],[37,2.57,1059.38],[36,1.71,2352.87],[36,1.78,6812.77],
+			 [33,0.59,17789.85],[30,0.44,83996.85],[30,2.74,1349.87],[25,3.16,4690.48]],
+			[[628331966747,0,0],[206059,2.678235,6283.07585],[4303,2.6351,12566.1517],[425,1.59,3.523],
+			 [119,5.796,26.298],[109,2.966,1577.344],[93,2.59,18849.23],[72,1.14,529.69],
+			 [68,1.87,398.15],[67,4.41,5507.55],[59,2.89,5223.69],[56,2.17,155.42],
+			 [45,0.4,796.3],[36,0.47,775.52],[29,2.65,7.11],[21,5.34,0.98],
+			 [19,1.85,5486.78],[19,4.97,213.3],[17,2.99,6275.96],[16,0.03,2544.31],
+			 [16,1.43,2146.17],[15,1.21,10977.08],[12,2.83,1748.02],[12,3.26,5088.63],
+			 [12,5.27,1194.45],[12,2.08,4694],[11,0.77,553.57],[10,1.3,6286.6],
+			 [10,4.24,1349.87],[9,2.7,242.73],[9,5.64,951.72],[8,5.3,2352.87],
+			 [6,2.65,9437.76],[6,4.67,4690.48]],
+			[[52919,0,0],[8720,1.0721,6283.0758],[309,0.867,12566.152],[27,0.05,3.52],
+			 [16,5.19,26.3],[16,3.68,155.42],[10,0.76,18849.23],[9,2.06,77713.77],
+			 [7,0.83,775.52],[5,4.66,1577.34],[4,1.03,7.11],[4,3.44,5573.14],
+			 [3,5.14,796.3],[3,6.05,5507.55],[3,1.19,242.73],[3,6.12,529.69],
+			 [3,0.31,398.15],[3,2.28,553.57],[2,4.38,5223.69],[2,3.75,0.98]],
+			[[289,5.844,6283.076],[35,0,0],[17,5.49,12566.15],[3,5.2,155.42],
+			 [1,4.72,3.52],[1,5.3,18849.23],[1,5.97,242.73]],
+			[[114,3.142,0],[8,4.13,6283.08],[1,3.84,12566.15]],
+			[[1,3.14,0]]
+		];
+		/** The 24 terms in ecliptic-longitude order, starting at 315° (立春). */
+		const TERMS = [
+			{ deg: 315, zh: "立春", en: "Start of Spring" },
+			{ deg: 330, zh: "雨水", en: "Rain Water" },
+			{ deg: 345, zh: "惊蛰", en: "Awakening of Insects" },
+			{ deg: 0,   zh: "春分", en: "Spring Equinox" },
+			{ deg: 15,  zh: "清明", en: "Pure Brightness" },
+			{ deg: 30,  zh: "谷雨", en: "Grain Rain" },
+			{ deg: 45,  zh: "立夏", en: "Start of Summer" },
+			{ deg: 60,  zh: "小满", en: "Grain Buds" },
+			{ deg: 75,  zh: "芒种", en: "Grain in Ear" },
+			{ deg: 90,  zh: "夏至", en: "Summer Solstice" },
+			{ deg: 105, zh: "小暑", en: "Minor Heat" },
+			{ deg: 120, zh: "大暑", en: "Major Heat" },
+			{ deg: 135, zh: "立秋", en: "Start of Autumn" },
+			{ deg: 150, zh: "处暑", en: "End of Heat" },
+			{ deg: 165, zh: "白露", en: "White Dew" },
+			{ deg: 180, zh: "秋分", en: "Autumn Equinox" },
+			{ deg: 195, zh: "寒露", en: "Cold Dew" },
+			{ deg: 210, zh: "霜降", en: "Frost Descent" },
+			{ deg: 225, zh: "立冬", en: "Start of Winter" },
+			{ deg: 240, zh: "小雪", en: "Minor Snow" },
+			{ deg: 255, zh: "大雪", en: "Major Snow" },
+			{ deg: 270, zh: "冬至", en: "Winter Solstice" },
+			{ deg: 285, zh: "小寒", en: "Minor Cold" },
+			{ deg: 300, zh: "大寒", en: "Major Cold" }
+		];
+		/** Accent colours per season, keyed by the term index. */
+		const SEASON_COLORS = ["#5f9e6e", "#c99a3f", "#c9713f", "#5c86a8"];
+		const SEASON_NAMES = ["spring", "summer", "autumn", "winter"];
+		/** @param terms - one VSOP87 series block. @param tau - Julian millennia from J2000.0. @returns the block's radians. */
+		function vsopSum(terms, tau) {
+			let total = 0;
+			for (let i = 0; i < terms.length; i += 1) {
+				const term = terms[i];
+				total += term[0] * Math.cos(term[1] + term[2] * tau);
+			}
+			return total;
+		}
+
+		/**
+		 * Apparent geocentric longitude of the Sun for a Julian Day in TT.
+		 * @param jd - Julian Day on the TT scale.
+		 * @returns degrees in [0, 360), true equinox of date.
+		 */
+		function sunLongitude(jd) {
+			const tau = (jd - 2451545) / 365250;
+			let longitude = 0;
+			for (let i = VSOP_L.length - 1; i >= 0; i -= 1) {
+				longitude = longitude * tau + vsopSum(VSOP_L[i], tau);
+			}
+			longitude = (longitude / 1e8) / RAD + 180;
+			const centuries = tau * 10;
+			const omega = (125.04452 - 1934.136261 * centuries) * RAD;
+			const meanSun = (280.4665 + 36000.7698 * centuries) * RAD;
+			const meanMoon = (218.3165 + 481267.8813 * centuries) * RAD;
+			const nutation = -17.2 * Math.sin(omega) - 1.32 * Math.sin(2 * meanSun)
+				- 0.23 * Math.sin(2 * meanMoon) + 0.21 * Math.sin(2 * omega);
+			const aberration = -20.4898 / 1.000001018;
+			const frame = -0.09033;
+			return norm360(longitude + (nutation + aberration + frame) / 3600);
+		}
+
+		/**
+		 * Solve the instant when the Sun's apparent longitude equals a target.
+		 * @param target - target longitude in degrees.
+		 * @param guess - Julian Day near the answer.
+		 * @returns the Julian Day on the TT scale.
+		 */
+		function solveLongitude(target, guess) {
+			let jd = guess;
+			for (let step = 0; step < 10; step += 1) {
+				let delta = sunLongitude(jd) - target;
+				delta = ((delta + 180) % 360 + 360) % 360 - 180;
+				const shift = delta / SUN_SPEED;
+				jd -= shift;
+				if (Math.abs(shift) < 1e-7) break;
+			}
+			return jd;
+		}
+
+		/** @param deg - the term's ecliptic longitude. @returns its index in TERMS. */
+		function termIndex(deg) {
+			return Math.round(norm360(deg - 315) / 15) % 24;
+		}
+
+		/** @param millis - local wall-clock instant in milliseconds. @returns the local calendar-day number. */
+		function localDay(millis) {
+			const date = new Date(millis);
+			return Math.floor((millis - date.getTimezoneOffset() * 60000) / DAY_MS);
+		}
+
+		/**
+		 * Current term, next term, and the local-day countdown between them.
+		 * @param millis - the instant to describe.
+		 * @returns current and next term records with their Date instants.
+		 */
+		function termWindow(millis) {
+			const jdNow = millisToJd(millis);
+			const lambda = sunLongitude(jdNow);
+			const current = TERMS[termIndex(Math.floor(lambda / 15) * 15)];
+			const next = TERMS[(termIndex(current.deg) + 1) % 24];
+			const currentJd = solveLongitude(current.deg, jdNow - 1);
+			const nextJd = solveLongitude(next.deg, jdNow + 14);
+			const currentAt = jdToMillis(currentJd) - DELTA_T * 1000;
+			const nextAt = jdToMillis(nextJd) - DELTA_T * 1000;
+			return {
+				current,
+				next,
+				currentAt,
+				nextAt,
+				season: Math.floor(termIndex(current.deg) / 6),
+				days: localDay(nextAt) - localDay(millis),
+				progress: Math.max(0, Math.min(1, (millis - currentAt) / Math.max(1, nextAt - currentAt)))
+			};
+		}
+		/** Local calendar day of one solar term in a Gregorian year, from VSOP87D. */
+		function termDay(year, index, zone) {
+			const term = TERMS[index];
+			if (term === undefined) return null;
+			let dayOfYear = 355 + (index - 21) * 15.22;
+			while (dayOfYear > 366) dayOfYear -= 365.2422;
+			const guess = (Date.UTC(year, 0, 1, 12) + (dayOfYear - 1) * DAY_MS) / DAY_MS + UNIX_EPOCH_JD;
+			const jd = solveLongitude(term.deg, guess);
+			return zoneDay(zone, jdToMillis(jd) - DELTA_T * 1000);
+		}
+		/** @param term - a TERMS entry. @param locale - active language tag. @returns the displayed name. */
+		function termName(term, locale) {
+			return locale.indexOf("zh") === 0 ? term.zh : term.en;
+		}
+
+		/** @param millis - an instant. @param locale - active language tag. @returns a short local date. */
+		function stamp(millis, locale) {
+			try {
+				return new Intl.DateTimeFormat(intlLocale(locale), {
+					month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false
+				}).format(new Date(millis));
+			} catch (error) {
+				return new Date(millis).toLocaleString();
+			}
+		}
+		/** @returns the UTC offset label, such as UTC+08:00. */
+		function offsetLabel() {
+			const minutes = -new Date().getTimezoneOffset();
+			const sign = minutes < 0 ? "-" : "+";
+			const absolute = Math.abs(minutes);
+			return "UTC" + sign + String(Math.floor(absolute / 60)).padStart(2, "0") + ":" + String(absolute % 60).padStart(2, "0");
+		}
+		/** The 24 solar terms join every region's festival candidates. */
+		const TERM_FESTIVALS = TERMS.map(function (term, index) {
+			return {
+				id: "term" + index,
+				name: term.zh,
+				en: term.en,
+				kind: "term",
+				rule: "term:" + index,
+				season: Math.floor(index / 6)
+			};
+		});
+		//#endregion
 		const zoneFormatters = new Map();
 		const calendarCache = new Map();
 		const yearCache = new Map();
@@ -413,27 +600,6 @@ window.__ModuleLoader__.load({
 			return key(year, month, last - back);
 		}
 
-		/** Low-precision geometric solar longitude, in degrees, for a Julian Day. */
-		function solarLongitude(jd) {
-			const n = jd - J2000_JD;
-			const mean = 280.460 + 0.9856474 * n;
-			const anomaly = (357.528 + 0.9856003 * n) * RAD;
-			return norm360(mean + 1.915 * Math.sin(anomaly) + 0.020 * Math.sin(2 * anomaly));
-		}
-
-		/** Local calendar day when the sun reaches a target longitude. */
-		function solarTermDay(year, target, zone) {
-			const guessMonth = target < 90 ? 3 : 11;
-			const guessDay = target < 90 ? 20 : 21;
-			let jd = Date.UTC(year, guessMonth, guessDay, 12) / DAY_MS + UNIX_EPOCH_JD;
-			for (let step = 0; step < 12; step += 1) {
-				let delta = norm360(solarLongitude(jd) - target);
-				if (delta > 180) delta -= 360;
-				jd -= delta / 0.9856474;
-			}
-			return zoneDay(zone, (jd - UNIX_EPOCH_JD) * DAY_MS);
-		}
-
 		/** Resolve one festival's rule for a Gregorian year. */
 		function dateFor(festival, year, zone, allowFallback) {
 			/* A published official date (moon sighting, government calendar) beats any rule. */
@@ -470,8 +636,9 @@ window.__ModuleLoader__.load({
 			if (kind === "easter") {
 				return { date: addDays(easter(year), Number(parts[1])), approx: false };
 			}
-			if (kind === "solar") {
-				return { date: solarTermDay(year, parts[1] === "qingming" ? 15 : 270, zone), approx: false };
+			if (kind === "term") {
+				const date = termDay(year, Number(parts[1]), zone);
+				return date === null ? null : { date: date, approx: false };
 			}
 			if (kind === "table") {
 				const date = festival.years && festival.years[String(year)];
@@ -491,7 +658,7 @@ window.__ModuleLoader__.load({
 			if (yearCache.has(cacheKey)) return yearCache.get(cacheKey);
 			const region = REGIONS.filter(function (r) { return r.id === regionId; })[0] || REGIONS[0];
 			const list = [];
-			for (const festival of FESTIVALS[regionId] || []) {
+			for (const festival of (FESTIVALS[regionId] || []).concat(TERM_FESTIVALS)) {
 				const resolved = dateFor(festival, year, region.zone, true);
 				if (resolved === null) continue;
 				list.push({
@@ -549,59 +716,13 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 
-		//#region badge geometry
-		function clamp(value, min, max) { return Math.min(Math.max(value, min), Math.max(min, max)); }
-		/** Restore a saved ratio + edge to viewport pixels. */
-		function pixelsFromRatio(position, width, height, viewW, viewH) {
-			const maxLeft = Math.max(MARGIN, viewW - width - MARGIN);
-			const maxTop = Math.max(MARGIN, viewH - height - MARGIN);
-			let left = MARGIN + clamp(position.xRatio, 0, 1) * (maxLeft - MARGIN);
-			let top = MARGIN + clamp(position.yRatio, 0, 1) * (maxTop - MARGIN);
-			if (position.edge === "left") left = MARGIN;
-			else if (position.edge === "right") left = maxLeft;
-			else if (position.edge === "top") top = MARGIN;
-			else if (position.edge === "bottom") top = maxTop;
-			return { left: clamp(left, MARGIN, maxLeft), top: clamp(top, MARGIN, maxTop) };
-		}
-		/** Snap a dragged position to the nearest edge, keeping the other axis free. */
-		function snapPosition(left, top, width, height, viewW, viewH) {
-			const maxLeft = Math.max(MARGIN, viewW - width - MARGIN);
-			const maxTop = Math.max(MARGIN, viewH - height - MARGIN);
-			left = clamp(left, MARGIN, maxLeft);
-			top = clamp(top, MARGIN, maxTop);
-			const distances = [
-				{ edge: "left", d: left - MARGIN },
-				{ edge: "right", d: maxLeft - left },
-				{ edge: "top", d: top - MARGIN },
-				{ edge: "bottom", d: maxTop - top }
-			];
-			distances.sort(function (a, b) { return a.d - b.d; });
-			const edge = distances[0].edge;
-			if (edge === "left") left = MARGIN;
-			else if (edge === "right") left = maxLeft;
-			else if (edge === "top") top = MARGIN;
-			else top = maxTop;
-			return {
-				left: left, top: top,
-				position: {
-					xRatio: maxLeft > MARGIN ? (left - MARGIN) / (maxLeft - MARGIN) : 0,
-					yRatio: maxTop > MARGIN ? (top - MARGIN) / (maxTop - MARGIN) : 0,
-					edge: edge
-				}
-			};
-		}
-		//#endregion
 
 		//#region copy
 		const COPY = {
 			zh: {
 				title: "下一个节日",
 				region: "节日地区",
-				regionDesc: "可多选国家或地区；徽标显示所有选中地区里最近的一个节日，并标出它属于哪个地区。保存后立即更新。",
-				position: "显示位置",
-				positionDesc: "直接拖动徽标摆放，松手会自动贴到最近的边；也可以聚焦徽标后用方向键微调。",
-				resetPosition: "恢复默认位置",
-				dragHint: "拖动可摆放位置",
+				regionDesc: "可多选国家或地区；徽标显示所有选中地区里最近的一个节日或节气，并标出它属于哪个地区。保存后立即更新。",
 				selected: "已选",
 				atLeastOne: "至少要保留一个地区。",
 				groupCn: "中国大陆与港澳台",
@@ -611,6 +732,9 @@ window.__ModuleLoader__.load({
 				savedNote: "已保存，徽标已更新。",
 				unsaved: "有未保存的修改，按「保存」后生效。",
 				externalNote: "设置已在其它标签页更改；未保存的修改仍保留。",
+				termTitle: "当前节气",
+				nextTerm: "下一节气",
+				termKind: "节气",
 				sameDay: "同日还有",
 				localDay: "按当地日期",
 				current: "当前：",
@@ -637,11 +761,7 @@ window.__ModuleLoader__.load({
 			en: {
 				title: "Next festival",
 				region: "Festival region",
-				regionDesc: "Pick several countries or regions; the badge shows the soonest festival across them and names its region. Saving applies immediately.",
-				position: "Badge position",
-				positionDesc: "Drag the badge anywhere; it snaps to the nearest edge when released. Arrow keys also nudge it while focused.",
-				resetPosition: "Reset position",
-				dragHint: "Drag to reposition",
+				regionDesc: "Pick several countries or regions; the badge shows the soonest festival or solar term across them and names its region. Saving applies immediately.",
 				selected: "Selected",
 				atLeastOne: "Keep at least one region.",
 				groupCn: "Mainland China, Hong Kong, Macau and Taiwan",
@@ -651,6 +771,9 @@ window.__ModuleLoader__.load({
 				savedNote: "Saved - the badge has updated.",
 				unsaved: "Unsaved changes - press Save to apply.",
 				externalNote: "The setting changed in another tab; your unsaved choice is kept.",
+				termTitle: "Current solar term",
+				nextTerm: "Next solar term",
+				termKind: "Solar term",
 				sameDay: "Also on this day",
 				localDay: "Local date",
 				current: "Current: ",
@@ -692,7 +815,7 @@ window.__ModuleLoader__.load({
 		function nameFor(festival, locale) { return locale.indexOf("zh") === 0 ? festival.name : festival.en; }
 		function kindName(kind, locale) {
 			const copy = copyFor(locale);
-			return copy[kind === "public" ? "kindPublic" : kind === "traditional" ? "kindTraditional" : kind === "ethnic" ? "kindEthnic" : "kindReligious"];
+			return copy[kind === "public" ? "kindPublic" : kind === "traditional" ? "kindTraditional" : kind === "ethnic" ? "kindEthnic" : kind === "religious" ? "kindReligious" : "termKind"];
 		}
 		function shortDate(dateKey, locale) {
 			const p = fromKey(dateKey);
@@ -740,27 +863,6 @@ window.__ModuleLoader__.load({
 			} catch (error) {}
 			return DEFAULT_REGIONS.slice();
 		}
-		function positionSignature(position) {
-			return position.edge + ":" + Number(position.xRatio).toFixed(4) + ":" + Number(position.yRatio).toFixed(4);
-		}
-		function readPosition() {
-			try {
-				const raw = localStorage.getItem(POSITION_KEY);
-				if (raw !== null && raw.trim().charAt(0) === "{") {
-					const parsed = JSON.parse(raw);
-					if (parsed && EDGES.indexOf(parsed.edge) !== -1 &&
-						Number.isFinite(parsed.xRatio) && Number.isFinite(parsed.yRatio)) {
-						return {
-							xRatio: clamp(parsed.xRatio, 0, 1),
-							yRatio: clamp(parsed.yRatio, 0, 1),
-							edge: parsed.edge
-						};
-					}
-				}
-				if (raw !== null && LEGACY_CORNERS[raw]) return Object.assign({}, LEGACY_CORNERS[raw]);
-			} catch (error) {}
-			return Object.assign({}, DEFAULT_POSITION);
-		}
 		function storageWritable() {
 			try {
 				localStorage.setItem(REGIONS_KEY + ":probe", "1");
@@ -771,15 +873,9 @@ window.__ModuleLoader__.load({
 			}
 		}
 		function sameRegions(a, b) { return a.join(",") === b.join(","); }
-		let state = {
-			regions: readRegions(),
-			position: readPosition(),
-			persistent: storageWritable(),
-			externalAt: 0
-		};
+		let state = { regions: readRegions(), persistent: storageWritable(), externalAt: 0 };
 		let snapshot = {
 			regions: state.regions,
-			position: state.position,
 			persistent: state.persistent,
 			externalAt: state.externalAt
 		};
@@ -787,7 +883,6 @@ window.__ModuleLoader__.load({
 		function emit() {
 			snapshot = {
 				regions: state.regions,
-				position: state.position,
 				persistent: state.persistent,
 				externalAt: state.externalAt
 			};
@@ -806,26 +901,10 @@ window.__ModuleLoader__.load({
 			catch (error) { state.persistent = false; }
 			emit();
 		}
-		function setPosition(position) {
-			if (!position || EDGES.indexOf(position.edge) === -1) return;
-			const next = {
-				xRatio: clamp(position.xRatio, 0, 1),
-				yRatio: clamp(position.yRatio, 0, 1),
-				edge: position.edge
-			};
-			if (positionSignature(next) === positionSignature(state.position)) return;
-			state.position = next;
-			try { localStorage.setItem(POSITION_KEY, JSON.stringify(next)); }
-			catch (error) { state.persistent = false; }
-			emit();
-		}
 		function reloadPreference() {
 			const regions = readRegions();
-			const position = readPosition();
-			if (sameRegions(regions, state.regions) &&
-				positionSignature(position) === positionSignature(state.position)) return;
+			if (sameRegions(regions, state.regions)) return;
 			state.regions = regions;
-			state.position = position;
 			state.externalAt = Date.now();
 			emit();
 		}
@@ -833,7 +912,7 @@ window.__ModuleLoader__.load({
 
 		//#region styles
 		const css = [
-			"[data-dsh-next-festival].dsh-nf{--dsh-nf-accent:#c94f45;position:fixed;z-index:1000;display:flex;align-items:center;gap:9px;box-sizing:border-box;min-width:132px;max-width:212px;margin:0;padding:5px 11px 5px 8px;border-radius:calc(var(--dsw-radius-md,8px) + 2px);border:1px solid color-mix(in oklab,var(--dsw-alias-label-primary,#111) 12%,transparent);background:color-mix(in oklab,var(--dsw-alias-bg-layer-1,#fff) 78%,transparent);box-shadow:0 2px 14px color-mix(in oklab,var(--dsw-alias-label-primary,#111) 14%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25);color:var(--dsw-alias-label-primary,#111);line-height:1.2;font-variant-numeric:tabular-nums;pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}",
+			"[data-dsh-next-festival].dsh-nf{--dsh-nf-accent:#c94f45;display:flex;align-items:center;gap:9px;box-sizing:border-box;min-width:132px;max-width:212px;margin:12px 0 10px;padding:5px 11px 5px 8px;border-radius:calc(var(--dsw-radius-md,8px) + 2px);border:1px solid color-mix(in oklab,var(--dsw-alias-label-primary,#111) 12%,transparent);background:color-mix(in oklab,var(--dsw-alias-bg-layer-1,#fff) 78%,transparent);box-shadow:0 2px 14px color-mix(in oklab,var(--dsw-alias-label-primary,#111) 14%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25);color:var(--dsw-alias-label-primary,#111);line-height:1.2;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}",
 			".dsh-nf-ink{flex:none;width:3px;height:26px;border-radius:99px;background:var(--dsh-nf-accent);box-shadow:0 0 9px color-mix(in oklab,var(--dsh-nf-accent) 55%,transparent)}",
 			".dsh-nf-body{display:flex;flex-direction:column;gap:3px;min-width:0}",
 			".dsh-nf-top{display:flex;align-items:baseline;gap:10px;justify-content:space-between}",
@@ -843,7 +922,6 @@ window.__ModuleLoader__.load({
 			".dsh-nf-days{font-weight:700;color:var(--dsh-nf-accent)}",
 			".dsh-nf-today{font-weight:600;color:var(--dsh-nf-accent)}",
 			".dsh-nf-region{font-size:10px;color:var(--dsw-alias-label-tertiary,#8a8a92);white-space:nowrap}",
-			"[data-dsh-next-festival].dsh-nf[data-dragging=true]{cursor:grabbing;box-shadow:0 4px 22px color-mix(in oklab,var(--dsh-nf-accent) 28%,transparent)}",
 			"[data-dsh-next-festival].dsh-nf:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c6ef5));outline-offset:2px}",
 			"[data-dsh-next-festival].dsh-nf-row{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}",
 			".dsh-nf-head{display:flex;justify-content:space-between;align-items:baseline;gap:24px}",
@@ -885,7 +963,7 @@ window.__ModuleLoader__.load({
 		//#endregion
 
 		//#region components
-		/** Build the draggable, edge-snapping floating badge. */
+				/** Build the header badge: next festival / solar term plus the current solar-term window. */
 		function createBadge(ctx) {
 			return function FestivalBadge() {
 				const [now, setNow] = React.useState(function () { return Date.now(); });
@@ -905,95 +983,26 @@ window.__ModuleLoader__.load({
 				const zh = locale.indexOf("zh") === 0;
 				const colon = zh ? "：" : ": ";
 				const paren = zh ? ["（", "）"] : [" (", ")"];
-				const nodeRef = React.useRef(null);
-				const posRef = React.useRef(null);
-				const [pos, setPosState] = React.useState(null);
-				const [dragging, setDragging] = React.useState(null);
-				function updatePos(next) { posRef.current = next; setPosState(next); }
-				function measure() {
-					const node = nodeRef.current;
-					if (!node) return;
-					const rect = node.getBoundingClientRect();
-					updatePos(pixelsFromRatio(current.position, rect.width, rect.height,
-						window.innerWidth, window.innerHeight));
-				}
-				React.useEffect(function () {
-					measure();
-					window.addEventListener("resize", measure);
-					return function () { window.removeEventListener("resize", measure); };
-				}, [current.position]);
-				const onPointerDown = function (event) {
-					if (event.pointerType === "mouse" && event.button !== 0) return;
-					const node = nodeRef.current;
-					if (!node) return;
-					const rect = node.getBoundingClientRect();
-					const base = posRef.current || pixelsFromRatio(current.position, rect.width, rect.height,
-						window.innerWidth, window.innerHeight);
-					try { event.currentTarget.setPointerCapture(event.pointerId); } catch (error) {}
-					setDragging({
-						id: event.pointerId, x: event.clientX, y: event.clientY,
-						left: base.left, top: base.top
-					});
-					updatePos({ left: base.left, top: base.top });
-				};
-				const onPointerMove = function (event) {
-					if (!dragging || dragging.id !== event.pointerId) return;
-					const node = nodeRef.current;
-					if (!node) return;
-					const rect = node.getBoundingClientRect();
-					updatePos({
-						left: clamp(dragging.left + event.clientX - dragging.x, MARGIN, window.innerWidth - rect.width - MARGIN),
-						top: clamp(dragging.top + event.clientY - dragging.y, MARGIN, window.innerHeight - rect.height - MARGIN)
-					});
-				};
-				const finishDrag = function (event) {
-					if (!dragging || dragging.id !== event.pointerId) return;
-					const node = nodeRef.current;
-					const rect = node ? node.getBoundingClientRect() : { width: 200, height: 46 };
-					const base = posRef.current || { left: MARGIN, top: MARGIN };
-					const snapped = snapPosition(base.left, base.top, rect.width, rect.height,
-						window.innerWidth, window.innerHeight);
-					updatePos({ left: snapped.left, top: snapped.top });
-					setPosition(snapped.position);
-					setDragging(null);
-				};
-				const onKeyDown = function (event) {
-					const deltas = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
-					const delta = deltas[event.key];
-					if (!delta) return;
-					event.preventDefault();
-					const node = nodeRef.current;
-					if (!node) return;
-					const rect = node.getBoundingClientRect();
-					const base = posRef.current || pixelsFromRatio(current.position, rect.width, rect.height,
-						window.innerWidth, window.innerHeight);
-					const snapped = snapPosition(base.left + delta[0], base.top + delta[1], rect.width, rect.height,
-						window.innerWidth, window.innerHeight);
-					updatePos({ left: snapped.left, top: snapped.top });
-					setPosition(snapped.position);
-				};
-
 				const info = nextFestival(current.regions, now);
 				const entry = info.next;
-				const posStyle = pos
-					? { left: pos.left + "px", top: pos.top + "px", right: "auto", bottom: "auto" }
-					: { right: "18px", bottom: "18px" };
+				const term = termWindow(now);
+				const termLabel = termName(term.current, locale) + " · " + stamp(term.currentAt, locale);
+				const nextTermLabel = termName(term.next, locale) + " · " + stamp(term.nextAt, locale);
 				if (entry === null) {
 					return h("div", {
-						ref: nodeRef,
 						className: "dsh-nf", "data-dsh-next-festival": "badge",
-						"data-dragging": dragging ? "true" : "false",
+						"data-season": SEASON_NAMES[term.season],
 						role: "group", tabIndex: 0,
-						style: Object.assign({ "--dsh-nf-accent": KIND_COLORS.traditional }, posStyle),
-						title: dragging ? undefined : copy.dragHint,
-						onPointerDown: onPointerDown, onPointerMove: onPointerMove,
-						onPointerUp: finishDrag, onPointerCancel: finishDrag, onKeyDown: onKeyDown
+						style: { "--dsh-nf-accent": SEASON_COLORS[term.season] },
+						title: copy.termTitle + colon + termLabel + "\n" + offsetLabel(),
+						"aria-label": copy.termTitle + ". " + termLabel
 					}, h("span", { className: "dsh-nf-next" }, copy.none));
 				}
-
 				const festival = entry.festival;
 				const name = nameFor(festival, locale);
-				const accent = KIND_COLORS[festival.kind] || KIND_COLORS.traditional;
+				const accent = festival.kind === "term"
+					? (SEASON_COLORS[festival.season] || SEASON_COLORS[0])
+					: (KIND_COLORS[festival.kind] || KIND_COLORS.traditional);
 				const regionName = zh ? entry.region.name : entry.region.en;
 				const selectedNames = info.regions.map(function (r) { return zh ? r.name : r.en; }).join(zh ? "、" : ", ");
 				const approxDate = (entry.approx ? copy.approx + " " : "") + shortDate(entry.date, locale);
@@ -1014,47 +1023,38 @@ window.__ModuleLoader__.load({
 					copy.date + colon + entry.date + (entry.approx ? paren[0] + copy.approx + paren[1] : ""),
 					info.days === 0 ? copy.today : copy.inDays + " " + info.days + " " + copy.days,
 					copy.localDay + colon + entry.localToday,
-					copy.dragHint
+					copy.termTitle + colon + termLabel,
+					copy.nextTerm + colon + nextTermLabel,
+					offsetLabel()
 				];
 				if (info.regions.length > 1) title.push(copy.selected + colon + selectedNames);
 				if (entry.approx) title.push(copy.approxNote);
-				if (info.upcoming.length > 1) {
-					title.push(copy.after + colon + info.upcoming.slice(1).map(labelOf).join(" · "));
-				}
-				if (info.sameDay.length > 1) {
-					title.push(copy.sameDay + colon + info.sameDay.slice(1).map(labelOf).join(" · "));
-				}
+				if (info.upcoming.length > 1) title.push(copy.after + colon + info.upcoming.slice(1).map(labelOf).join(" · "));
+				if (info.sameDay.length > 1) title.push(copy.sameDay + colon + info.sameDay.slice(1).map(labelOf).join(" · "));
 				title.push(copy.timezone + colon + entry.region.zone);
-
 				const aria = [
 					copy.title, name, approxDate,
 					info.days === 0 ? copy.today : copy.inDays + " " + info.days + " " + copy.days,
 					copy.regionLabel + " " + regionName,
 					copy.kind + " " + kindName(festival.kind, locale),
 					copy.localDay + " " + entry.localToday,
-					copy.dragHint
+					copy.termTitle + " " + termLabel,
+					copy.nextTerm + " " + nextTermLabel
 				];
 				if (info.regions.length > 1) aria.push(copy.selected + " " + selectedNames);
 				if (entry.approx) aria.push(copy.approxNote);
 				if (info.upcoming.length > 1) aria.push(copy.after + " " + info.upcoming.slice(1).map(labelOf).join(", "));
-
 				return h("div", {
-					ref: nodeRef,
 					className: "dsh-nf",
 					"data-dsh-next-festival": "badge",
 					"data-kind": festival.kind,
 					"data-approx": entry.approx ? "true" : "false",
-					"data-dragging": dragging ? "true" : "false",
+					"data-season": SEASON_NAMES[term.season],
 					role: "group",
 					tabIndex: 0,
-					style: Object.assign({ "--dsh-nf-accent": accent }, posStyle),
-					title: dragging ? undefined : title.join("\n"),
-					"aria-label": aria.join(". "),
-					onPointerDown: onPointerDown,
-					onPointerMove: onPointerMove,
-					onPointerUp: finishDrag,
-					onPointerCancel: finishDrag,
-					onKeyDown: onKeyDown
+					style: { "--dsh-nf-accent": accent },
+					title: title.join("\n"),
+					"aria-label": aria.join(". ")
 				}, [
 					h("span", { className: "dsh-nf-ink", key: "ink", "aria-hidden": true }),
 					h("div", { className: "dsh-nf-body", key: "body" }, [
@@ -1071,7 +1071,7 @@ window.__ModuleLoader__.load({
 			};
 		}
 
-		/** Build the multi-region picker and position help shown on this bundle's own Plugins page. */
+/** Build the multi-region picker and position help shown on this bundle's own Plugins page. */
 		function createSettings(ctx) {
 			return function FestivalSettings(props) {
 				const current = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -1139,17 +1139,6 @@ window.__ModuleLoader__.load({
 							}))
 						]);
 					})),
-					h("div", { className: "dsh-nf-group", key: "position" }, [
-						h("div", { className: "dsh-nf-label", key: "label" }, t("position") + " · " + t("positionDesc")),
-						h("div", { className: "dsh-nf-chips", key: "chips" }, [
-							h("button", {
-								key: "reset",
-								type: "button",
-								className: "dsh-nf-chip",
-								onClick: function () { setPosition(DEFAULT_POSITION); setNotice("saved"); }
-							}, t("resetPosition"))
-						])
-					])
 				];
 
 				if (previewInfo.next !== null) {
@@ -1206,7 +1195,7 @@ window.__ModuleLoader__.load({
 			}, PLUGIN_ID + ": locale");
 			ctx.effect(function () {
 				const onStorage = function (event) {
-					if (event.key === REGIONS_KEY || event.key === POSITION_KEY || event.key === LEGACY_KEY || event.key === null) reloadPreference();
+					if (event.key === REGIONS_KEY || event.key === LEGACY_KEY || event.key === null) reloadPreference();
 				};
 				window.addEventListener("storage", onStorage);
 				return function () { window.removeEventListener("storage", onStorage); };
@@ -1215,18 +1204,18 @@ window.__ModuleLoader__.load({
 			const Badge = createBadge(ctx);
 			ctx.effect(function () {
 				try {
-					return ctx.slots.inject(OVERLAY_SLOT, function () {
+					return ctx.slots.inject(HEADER_SLOT, function () {
 						return ctx.slots.register({
-							name: OVERLAY_SLOT,
+							name: HEADER_SLOT,
 							id: "next-festival",
-							order: 5
+							order: 0
 						}, Badge);
 					});
 				} catch (error) {
-					console.warn(PLUGIN_ID + ": floating badge registration failed", error);
+					console.warn(PLUGIN_ID + ": header badge registration failed", error);
 					return function () {};
 				}
-			}, PLUGIN_ID + ": floating badge");
+			}, PLUGIN_ID + ": header badge");
 
 			const Settings = createSettings(ctx);
 			ctx.effect(function () {
@@ -1256,16 +1245,13 @@ window.__ModuleLoader__.load({
 			zoneDay: zoneDay,
 			easter: easter,
 			nthWeekday: nthWeekday,
-			solarTermDay: solarTermDay,
+			TERMS: TERMS,
+			TERM_FESTIVALS: TERM_FESTIVALS,
+			termDay: termDay,
+			termWindow: termWindow,
 			buildCalendarMap: buildCalendarMap,
 			expandYear: expandYear,
 			nextFestival: nextFestival,
-			EDGES: EDGES,
-			DEFAULT_POSITION: DEFAULT_POSITION,
-			pixelsFromRatio: pixelsFromRatio,
-			snapPosition: snapPosition,
-			readPosition: readPosition,
-			setPosition: setPosition,
 			getSnapshot: getSnapshot
 		};
 		return module.exports;
