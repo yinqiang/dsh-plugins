@@ -930,6 +930,9 @@ window.__ModuleLoader__.load({
 			".dsh-nf-days{font-weight:700;color:var(--dsh-nf-accent)}",
 			".dsh-nf-today{font-weight:600;color:var(--dsh-nf-accent)}",
 			".dsh-nf-next-name{font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px;color:var(--dsw-alias-label-primary,#111)}",
+			".dsh-nf-tip{position:fixed;z-index:2147483000;min-width:212px;max-width:330px;max-height:70vh;overflow:auto;padding:10px 12px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px color-mix(in oklab,var(--dsw-alias-label-primary,#111) 18%,transparent);font-size:12px;line-height:18px;pointer-events:none}",
+			".dsh-nf-tip-line{font-size:12px;line-height:18px;white-space:pre-wrap;overflow-wrap:anywhere}",
+			".dsh-nf-tip-line[data-indent=true]{padding-left:10px;color:var(--dsw-alias-label-secondary)}",
 			"[data-dsh-next-festival].dsh-nf:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c6ef5));outline-offset:2px}",
 			"[data-dsh-next-festival].dsh-nf-row{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}",
 			".dsh-nf-head{display:flex;justify-content:space-between;align-items:baseline;gap:24px}",
@@ -975,6 +978,26 @@ window.__ModuleLoader__.load({
 		function createBadge(ctx) {
 			return function FestivalBadge() {
 				const [now, setNow] = React.useState(function () { return Date.now(); });
+				const [tipRect, setTipRect] = React.useState(null);
+				const openTip = function (e) {
+					const rect = e.currentTarget.getBoundingClientRect();
+					const vw = window.innerWidth || 1024;
+					const width = Math.min(330, vw - 16);
+					setTipRect({ left: Math.max(8, Math.min(rect.left, vw - width - 8)), top: rect.bottom + 8 });
+				};
+				const closeTip = function () { setTipRect(null); };
+				const tipNode = function (lines) {
+					return h("div", {
+						className: "dsh-nf-tip", key: "tip", role: "tooltip",
+						style: { left: tipRect.left, top: tipRect.top }
+					}, lines.map(function (line, i) {
+						const indent = line.indexOf("  ") === 0;
+						return h("div", {
+							className: "dsh-nf-tip-line", key: i,
+							"data-indent": indent ? "true" : "false"
+						}, indent ? line.slice(2) : line);
+					}));
+				};
 				React.useEffect(function () {
 					const tick = function () { setNow(Date.now()); };
 					const timer = window.setInterval(tick, 30000);
@@ -997,14 +1020,19 @@ window.__ModuleLoader__.load({
 				const termLabel = termName(term.current, locale) + " · " + stamp(term.currentAt, locale);
 				const nextTermLabel = termName(term.next, locale) + " · " + stamp(term.nextAt, locale);
 				if (entry === null) {
-					return h("div", {
-						className: "dsh-nf", "data-dsh-next-festival": "badge",
-						"data-season": SEASON_NAMES[term.season],
-						role: "group", tabIndex: 0,
-						style: { "--dsh-nf-accent": SEASON_COLORS[term.season] },
-						title: copy.termTitle + colon + termLabel + "\n" + offsetLabel(),
-						"aria-label": copy.termTitle + ". " + termLabel
-					}, h("span", { className: "dsh-nf-next" }, copy.none));
+					const lines = [copy.termTitle + colon + termLabel, offsetLabel()];
+					return h(React.Fragment, null, [
+						h("div", {
+							className: "dsh-nf", "data-dsh-next-festival": "badge", key: "badge",
+							"data-season": SEASON_NAMES[term.season],
+							role: "group", tabIndex: 0,
+							onMouseEnter: openTip, onMouseLeave: closeTip,
+							onFocus: openTip, onBlur: closeTip,
+							style: { "--dsh-nf-accent": SEASON_COLORS[term.season] },
+							"aria-label": copy.termTitle + ". " + termLabel
+						}, h("span", { className: "dsh-nf-next" }, copy.none)),
+						tipRect === null ? null : tipNode(lines)
+					]);
 				}
 				const festival = entry.festival;
 				const name = nameFor(festival, locale);
@@ -1026,6 +1054,7 @@ window.__ModuleLoader__.load({
 						h("span", { key: "unit" }, copy.days)
 					]);
 				const title = [
+					name + " · " + approxDate,
 					copy.regionLabel + colon + regionName,
 					copy.kind + colon + kindName(festival.kind, locale),
 					copy.date + colon + entry.date + (entry.approx ? paren[0] + copy.approx + paren[1] : ""),
@@ -1060,29 +1089,33 @@ window.__ModuleLoader__.load({
 				if (entry.approx) aria.push(copy.approxNote);
 				if (info.sameDay.length > 1) aria.push(copy.sameDay + " " + info.sameDay.map(labelOf).join(", "));
 				if (later.length > 0) aria.push(copy.after + " " + later.map(labelOf).join(", "));
-				return h("div", {
-					className: "dsh-nf",
-					"data-dsh-next-festival": "badge",
-					"data-kind": festival.kind,
-					"data-approx": entry.approx ? "true" : "false",
-					"data-season": SEASON_NAMES[term.season],
-					role: "group",
-					tabIndex: 0,
-					style: { "--dsh-nf-accent": accent },
-					title: title.join("\n"),
-					"aria-label": aria.join(". ")
-				}, [
-					h("span", { className: "dsh-nf-ink", key: "ink", "aria-hidden": true }),
-					h("div", { className: "dsh-nf-body", key: "body" }, [
-						h("div", { className: "dsh-nf-top", key: "top" }, [
-							h("span", { className: "dsh-nf-name", key: "name" }, termName(term.current, locale)),
-							h("span", { className: "dsh-nf-date", key: "date" }, shortInstant(term.currentAt, locale))
-						]),
-						h("div", { className: "dsh-nf-next", key: "next" }, [
-							h("span", { className: "dsh-nf-next-name", key: "name" }, name),
-							countdown
+				return h(React.Fragment, null, [
+					h("div", {
+						className: "dsh-nf", key: "badge",
+						"data-dsh-next-festival": "badge",
+						"data-kind": festival.kind,
+						"data-approx": entry.approx ? "true" : "false",
+						"data-season": SEASON_NAMES[term.season],
+						role: "group",
+						tabIndex: 0,
+						onMouseEnter: openTip, onMouseLeave: closeTip,
+						onFocus: openTip, onBlur: closeTip,
+						style: { "--dsh-nf-accent": accent },
+						"aria-label": aria.join(". ")
+					}, [
+						h("span", { className: "dsh-nf-ink", key: "ink", "aria-hidden": true }),
+						h("div", { className: "dsh-nf-body", key: "body" }, [
+							h("div", { className: "dsh-nf-top", key: "top" }, [
+								h("span", { className: "dsh-nf-name", key: "name" }, termName(term.current, locale)),
+								h("span", { className: "dsh-nf-date", key: "date" }, shortInstant(term.currentAt, locale))
+							]),
+							h("div", { className: "dsh-nf-next", key: "next" }, [
+								h("span", { className: "dsh-nf-next-name", key: "name" }, name),
+								countdown
+							])
 						])
-					])
+					]),
+					tipRect === null ? null : tipNode(title)
 				]);
 			};
 		}
