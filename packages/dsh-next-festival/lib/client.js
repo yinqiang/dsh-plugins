@@ -459,23 +459,6 @@ window.__ModuleLoader__.load({
 			return locale.indexOf("zh") === 0 ? term.zh : term.en;
 		}
 
-		/** @param millis - an instant. @param locale - active language tag. @returns a short local date. */
-		function stamp(millis, locale) {
-			try {
-				return new Intl.DateTimeFormat(intlLocale(locale), {
-					month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false
-				}).format(new Date(millis));
-			} catch (error) {
-				return new Date(millis).toLocaleString();
-			}
-		}
-		/** @returns the UTC offset label, such as UTC+08:00. */
-		function offsetLabel() {
-			const minutes = -new Date().getTimezoneOffset();
-			const sign = minutes < 0 ? "-" : "+";
-			const absolute = Math.abs(minutes);
-			return "UTC" + sign + String(Math.floor(absolute / 60)).padStart(2, "0") + ":" + String(absolute % 60).padStart(2, "0");
-		}
 		/** The 24 solar terms join every region's festival candidates. */
 		const TERM_FESTIVALS = TERMS.map(function (term, index) {
 			return {
@@ -704,11 +687,17 @@ window.__ModuleLoader__.load({
 					KIND_RANK[a.festival.kind] - KIND_RANK[b.festival.kind];
 			});
 			const next = candidates[0] || null;
+			const perRegion = [];
+			for (const region of sources) {
+				const own = candidates.filter(function (e) { return e.region.id === region.id; })[0];
+				if (own) perRegion.push(own);
+			}
 			return {
 				regions: sources,
 				next: next,
 				days: next === null ? -1 : next.days,
-				upcoming: candidates.slice(0, 3),
+				upcoming: candidates.slice(0, 12),
+				perRegion: perRegion,
 				sameDay: next === null ? [] : candidates.filter(function (e) {
 					return e.date === next.date && e.days === next.days;
 				})
@@ -722,7 +711,7 @@ window.__ModuleLoader__.load({
 			zh: {
 				title: "下一个节日",
 				region: "节日地区",
-				regionDesc: "可多选国家或地区；徽标显示所有选中地区里最近的一个节日或节气，并标出它属于哪个地区。保存后立即更新。",
+				regionDesc: "可多选国家或地区；徽标显示所有选中地区里最近的一个节日或节气，hover 里列出各地区的下一个节日和之后的节日。保存后立即更新。",
 				selected: "已选",
 				atLeastOne: "至少要保留一个地区。",
 				groupCn: "中国大陆与港澳台",
@@ -761,7 +750,7 @@ window.__ModuleLoader__.load({
 			en: {
 				title: "Next festival",
 				region: "Festival region",
-				regionDesc: "Pick several countries or regions; the badge shows the soonest festival or solar term across them and names its region. Saving applies immediately.",
+				regionDesc: "Pick several countries or regions; the badge shows the soonest festival or solar term across them, and the hover tip lists each region's next festival and the festivals that follow. Saving applies immediately.",
 				selected: "Selected",
 				atLeastOne: "Keep at least one region.",
 				groupCn: "Mainland China, Hong Kong, Macau and Taiwan",
@@ -813,10 +802,6 @@ window.__ModuleLoader__.load({
 		function copyFor(locale) { return locale.indexOf("zh") === 0 ? COPY.zh : COPY.en; }
 		function intlLocale(locale) { return locale.indexOf("zh") === 0 ? "zh-CN" : "en-US"; }
 		function nameFor(festival, locale) { return locale.indexOf("zh") === 0 ? festival.name : festival.en; }
-		function kindName(kind, locale) {
-			const copy = copyFor(locale);
-			return copy[kind === "public" ? "kindPublic" : kind === "traditional" ? "kindTraditional" : kind === "ethnic" ? "kindEthnic" : kind === "religious" ? "kindReligious" : "termKind"];
-		}
 		function shortDate(dateKey, locale) {
 			const p = fromKey(dateKey);
 			try {
@@ -932,7 +917,10 @@ window.__ModuleLoader__.load({
 			".dsh-nf-next-name{font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px;color:var(--dsw-alias-label-primary,#111)}",
 			".dsh-nf-tip{position:fixed;z-index:2147483000;min-width:212px;max-width:330px;max-height:70vh;overflow:auto;padding:10px 12px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px color-mix(in oklab,var(--dsw-alias-label-primary,#111) 18%,transparent);font-size:12px;line-height:18px;pointer-events:none}",
 			".dsh-nf-tip-line{font-size:12px;line-height:18px;white-space:pre-wrap;overflow-wrap:anywhere}",
-			".dsh-nf-tip-line[data-indent=true]{padding-left:10px;color:var(--dsw-alias-label-secondary)}",
+			".dsh-nf-tip-line[data-kind=selected]{margin-bottom:6px;color:var(--dsw-alias-label-secondary)}",
+			".dsh-nf-tip-line[data-kind=lead]{font-weight:650;color:var(--dsw-alias-label-primary)}",
+			".dsh-nf-tip-line[data-kind=after]{margin-top:8px;color:var(--dsw-alias-label-secondary)}",
+			".dsh-nf-tip-line[data-kind=indent]{padding-left:10px;color:var(--dsw-alias-label-secondary)}",
 			"[data-dsh-next-festival].dsh-nf:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c6ef5));outline-offset:2px}",
 			"[data-dsh-next-festival].dsh-nf-row{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}",
 			".dsh-nf-head{display:flex;justify-content:space-between;align-items:baseline;gap:24px}",
@@ -986,16 +974,14 @@ window.__ModuleLoader__.load({
 					setTipRect({ left: Math.max(8, Math.min(rect.left, vw - width - 8)), top: rect.bottom + 8 });
 				};
 				const closeTip = function () { setTipRect(null); };
-				const tipNode = function (lines) {
+				const tipNode = function (rows) {
 					return h("div", {
 						className: "dsh-nf-tip", key: "tip", role: "tooltip",
 						style: { left: tipRect.left, top: tipRect.top }
-					}, lines.map(function (line, i) {
-						const indent = line.indexOf("  ") === 0;
+					}, rows.map(function (row, i) {
 						return h("div", {
-							className: "dsh-nf-tip-line", key: i,
-							"data-indent": indent ? "true" : "false"
-						}, indent ? line.slice(2) : line);
+							className: "dsh-nf-tip-line", key: i, "data-kind": row.kind
+						}, row.text);
 					}));
 				};
 				React.useEffect(function () {
@@ -1017,10 +1003,12 @@ window.__ModuleLoader__.load({
 				const info = nextFestival(current.regions, now);
 				const entry = info.next;
 				const term = termWindow(now);
-				const termLabel = termName(term.current, locale) + " · " + stamp(term.currentAt, locale);
-				const nextTermLabel = termName(term.next, locale) + " · " + stamp(term.nextAt, locale);
 				if (entry === null) {
-					const lines = [copy.termTitle + colon + termLabel, offsetLabel()];
+					const names = info.regions.map(function (r) { return zh ? r.name : r.en; }).join(zh ? "、" : ", ");
+					const rows = [
+						{ text: copy.selected + colon + names, kind: "selected" },
+						{ text: copy.none, kind: "region" }
+					];
 					return h(React.Fragment, null, [
 						h("div", {
 							className: "dsh-nf", "data-dsh-next-festival": "badge", key: "badge",
@@ -1029,9 +1017,9 @@ window.__ModuleLoader__.load({
 							onMouseEnter: openTip, onMouseLeave: closeTip,
 							onFocus: openTip, onBlur: closeTip,
 							style: { "--dsh-nf-accent": SEASON_COLORS[term.season] },
-							"aria-label": copy.termTitle + ". " + termLabel
+							"aria-label": copy.selected + " " + names + ". " + copy.none
 						}, h("span", { className: "dsh-nf-next" }, copy.none)),
-						tipRect === null ? null : tipNode(lines)
+						tipRect === null ? null : tipNode(rows)
 					]);
 				}
 				const festival = entry.festival;
@@ -1039,7 +1027,6 @@ window.__ModuleLoader__.load({
 				const accent = festival.kind === "term"
 					? (SEASON_COLORS[festival.season] || SEASON_COLORS[0])
 					: (KIND_COLORS[festival.kind] || KIND_COLORS.traditional);
-				const regionName = zh ? entry.region.name : entry.region.en;
 				const selectedNames = info.regions.map(function (r) { return zh ? r.name : r.en; }).join(zh ? "、" : ", ");
 				const approxDate = (entry.approx ? copy.approx + " " : "") + shortDate(entry.date, locale);
 				const labelOf = function (e) {
@@ -1053,41 +1040,21 @@ window.__ModuleLoader__.load({
 						h("span", { className: "dsh-nf-days", key: "count" }, String(info.days)),
 						h("span", { key: "unit" }, copy.days)
 					]);
-				const title = [
-					name + " · " + approxDate,
-					copy.regionLabel + colon + regionName,
-					copy.kind + colon + kindName(festival.kind, locale),
-					copy.date + colon + entry.date + (entry.approx ? paren[0] + copy.approx + paren[1] : ""),
-					info.days === 0 ? copy.today : copy.inDays + " " + info.days + " " + copy.days,
-					copy.localDay + colon + entry.localToday,
-					copy.termTitle + colon + termLabel,
-					copy.nextTerm + colon + nextTermLabel,
-					offsetLabel()
-				];
-				if (info.regions.length > 1) title.push(copy.selected + colon + selectedNames);
-				if (entry.approx) title.push(copy.approxNote);
-				if (info.sameDay.length > 1) {
-					title.push(copy.sameDay + colon);
-					for (const e of info.sameDay) title.push("  " + labelOf(e));
+				const later = info.upcoming.filter(function (e) { return e.date !== entry.date; }).slice(0, 6);
+				const rows = [{ text: copy.selected + colon + selectedNames, kind: "selected" }];
+				for (const e of info.perRegion) {
+					rows.push({ text: labelOf(e), kind: e.date === entry.date ? "lead" : "region" });
 				}
-				const later = info.upcoming.slice(1).filter(function (e) { return e.date !== entry.date; });
 				if (later.length > 0) {
-					title.push(copy.after + colon);
-					for (const e of later) title.push("  " + labelOf(e));
+					rows.push({ text: copy.after + colon, kind: "after" });
+					for (const e of later) rows.push({ text: labelOf(e), kind: "indent" });
 				}
-				title.push(copy.timezone + colon + entry.region.zone);
 				const aria = [
 					copy.title, name, approxDate,
 					info.days === 0 ? copy.today : copy.inDays + " " + info.days + " " + copy.days,
-					copy.regionLabel + " " + regionName,
-					copy.kind + " " + kindName(festival.kind, locale),
-					copy.localDay + " " + entry.localToday,
-					copy.termTitle + " " + termLabel,
-					copy.nextTerm + " " + nextTermLabel
+					copy.selected + " " + selectedNames
 				];
-				if (info.regions.length > 1) aria.push(copy.selected + " " + selectedNames);
-				if (entry.approx) aria.push(copy.approxNote);
-				if (info.sameDay.length > 1) aria.push(copy.sameDay + " " + info.sameDay.map(labelOf).join(", "));
+				for (const e of info.perRegion) aria.push(labelOf(e));
 				if (later.length > 0) aria.push(copy.after + " " + later.map(labelOf).join(", "));
 				return h(React.Fragment, null, [
 					h("div", {
@@ -1115,7 +1082,7 @@ window.__ModuleLoader__.load({
 							])
 						])
 					]),
-					tipRect === null ? null : tipNode(title)
+					tipRect === null ? null : tipNode(rows)
 				]);
 			};
 		}
