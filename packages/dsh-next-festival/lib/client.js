@@ -717,7 +717,7 @@ window.__ModuleLoader__.load({
 			zh: {
 				title: "下一个节日",
 				region: "节日地区",
-				regionDesc: "可多选国家或地区；徽标显示所有选中地区里最近的一个节日，hover 里列出各地区的下一个节日和再下一个日期的节日。二十四节气只属于中国大陆与港澳台。保存后立即更新。",
+				regionDesc: "可多选国家或地区；徽标显示所有选中地区里最近的一个节日，hover 只显示这一个节日（多个地区共有时逐行列出）。二十四节气只属于中国大陆与港澳台。保存后立即更新。",
 				selected: "已选",
 				atLeastOne: "至少要保留一个地区。",
 				groupCn: "中国大陆与港澳台",
@@ -756,7 +756,7 @@ window.__ModuleLoader__.load({
 			en: {
 				title: "Next festival",
 				region: "Festival region",
-				regionDesc: "Pick several countries or regions; the badge shows the soonest festival across them, and the hover tip lists each region's next festival and only the next date after it. The 24 solar terms belong to the Chinese regions alone. Saving applies immediately.",
+				regionDesc: "Pick several countries or regions; the badge and the hover tip show only the soonest festival, one hover line per region sharing that date. The 24 solar terms belong to the Chinese regions alone. Saving applies immediately.",
 				selected: "Selected",
 				atLeastOne: "Keep at least one region.",
 				groupCn: "Mainland China, Hong Kong, Macau and Taiwan",
@@ -808,15 +808,6 @@ window.__ModuleLoader__.load({
 		function copyFor(locale) { return locale.indexOf("zh") === 0 ? COPY.zh : COPY.en; }
 		function intlLocale(locale) { return locale.indexOf("zh") === 0 ? "zh-CN" : "en-US"; }
 		function nameFor(festival, locale) { return locale.indexOf("zh") === 0 ? festival.name : festival.en; }
-		function shortDate(dateKey, locale) {
-			const p = fromKey(dateKey);
-			try {
-				return new Intl.DateTimeFormat(intlLocale(locale), Object.assign({ timeZone: "UTC" }, copyFor(locale).dateFormat))
-					.format(new Date(Date.UTC(p.y, p.m - 1, p.d, 12)));
-			} catch (error) {
-				return p.m + "/" + p.d;
-			}
-		}
 		/** Short local date for an instant, used by the current solar-term line. */
 		function shortInstant(millis, locale) {
 			try {
@@ -923,10 +914,7 @@ window.__ModuleLoader__.load({
 			".dsh-nf-next-name{font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px;color:var(--dsw-alias-label-primary,#111)}",
 			".dsh-nf-tip{position:fixed;z-index:2147483000;min-width:212px;max-width:330px;max-height:70vh;overflow:auto;padding:10px 12px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 8px 28px color-mix(in oklab,var(--dsw-alias-label-primary,#111) 18%,transparent);font-size:12px;line-height:18px;pointer-events:none}",
 			".dsh-nf-tip-line{font-size:12px;line-height:18px;white-space:pre-wrap;overflow-wrap:anywhere}",
-			".dsh-nf-tip-line[data-kind=selected]{margin-bottom:6px;color:var(--dsw-alias-label-secondary)}",
 			".dsh-nf-tip-line[data-kind=lead]{font-weight:650;color:var(--dsw-alias-label-primary)}",
-			".dsh-nf-tip-line[data-kind=after]{margin-top:8px;color:var(--dsw-alias-label-secondary)}",
-			".dsh-nf-tip-line[data-kind=indent]{padding-left:10px;color:var(--dsw-alias-label-secondary)}",
 			"[data-dsh-next-festival].dsh-nf:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c6ef5));outline-offset:2px}",
 			"[data-dsh-next-festival].dsh-nf-row{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}",
 			".dsh-nf-head{display:flex;justify-content:space-between;align-items:baseline;gap:24px}",
@@ -1004,17 +992,12 @@ window.__ModuleLoader__.load({
 				const locale = activeLanguage(ctx);
 				const copy = copyFor(locale);
 				const zh = locale.indexOf("zh") === 0;
-				const colon = zh ? "：" : ": ";
 				const paren = zh ? ["（", "）"] : [" (", ")"];
 				const info = nextFestival(current.regions, now);
 				const entry = info.next;
 				const term = termWindow(now);
 				if (entry === null) {
-					const names = info.regions.map(function (r) { return zh ? r.name : r.en; }).join(zh ? "、" : ", ");
-					const rows = [
-						{ text: copy.selected + colon + names, kind: "selected" },
-						{ text: copy.none, kind: "region" }
-					];
+					const rows = [{ text: copy.none, kind: "region" }];
 					return h(React.Fragment, null, [
 						h("div", {
 							className: "dsh-nf", "data-dsh-next-festival": "badge", key: "badge",
@@ -1023,7 +1006,7 @@ window.__ModuleLoader__.load({
 							onMouseEnter: openTip, onMouseLeave: closeTip,
 							onFocus: openTip, onBlur: closeTip,
 							style: { "--dsh-nf-accent": SEASON_COLORS[term.season] },
-							"aria-label": copy.selected + " " + names + ". " + copy.none
+							"aria-label": copy.none
 						}, h("span", { className: "dsh-nf-next" }, copy.none)),
 						tipRect === null ? null : tipNode(rows)
 					]);
@@ -1033,8 +1016,6 @@ window.__ModuleLoader__.load({
 				const accent = festival.kind === "term"
 					? (SEASON_COLORS[festival.season] || SEASON_COLORS[0])
 					: (KIND_COLORS[festival.kind] || KIND_COLORS.traditional);
-				const selectedNames = info.regions.map(function (r) { return zh ? r.name : r.en; }).join(zh ? "、" : ", ");
-				const approxDate = (entry.approx ? copy.approx + " " : "") + shortDate(entry.date, locale);
 				const labelOf = function (e) {
 					const owner = zh ? e.region.name : e.region.en;
 					return nameFor(e.festival, locale) + " " + e.date + paren[0] + owner + paren[1];
@@ -1046,22 +1027,12 @@ window.__ModuleLoader__.load({
 						h("span", { className: "dsh-nf-days", key: "count" }, String(info.days)),
 						h("span", { key: "unit" }, copy.days)
 					]);
-				const later = info.following;
-				const rows = [{ text: copy.selected + colon + selectedNames, kind: "selected" }];
-				for (const e of info.perRegion) {
-					rows.push({ text: labelOf(e), kind: e.date === entry.date ? "lead" : "region" });
-				}
-				if (later.length > 0) {
-					rows.push({ text: copy.after + colon, kind: "after" });
-					for (const e of later) rows.push({ text: labelOf(e), kind: "indent" });
-				}
+				const rows = [];
+				for (const e of info.sameDay) rows.push({ text: labelOf(e), kind: e === entry ? "lead" : "region" });
 				const aria = [
-					copy.title, name, approxDate,
-					info.days === 0 ? copy.today : copy.inDays + " " + info.days + " " + copy.days,
-					copy.selected + " " + selectedNames
-				];
-				for (const e of info.perRegion) aria.push(labelOf(e));
-				if (later.length > 0) aria.push(copy.after + " " + later.map(labelOf).join(", "));
+					copy.title,
+					info.days === 0 ? copy.today : copy.inDays + " " + info.days + " " + copy.days
+				].concat(info.sameDay.map(labelOf));
 				return h(React.Fragment, null, [
 					h("div", {
 						className: "dsh-nf", key: "badge",
