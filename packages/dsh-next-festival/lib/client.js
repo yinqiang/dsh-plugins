@@ -826,6 +826,14 @@ window.__ModuleLoader__.load({
 				return p.m + "/" + p.d;
 			}
 		}
+		/** Short local date for an instant, used by the current solar-term line. */
+		function shortInstant(millis, locale) {
+			try {
+				return new Intl.DateTimeFormat(intlLocale(locale), copyFor(locale).dateFormat).format(new Date(millis));
+			} catch (error) {
+				return new Date(millis).toLocaleDateString();
+			}
+		}
 		/** Prefer the slot's locale-bound `t`, but keep the built-in copy as a fallback. */
 		function translator(props, locale) {
 			const copy = copyFor(locale);
@@ -921,7 +929,7 @@ window.__ModuleLoader__.load({
 			".dsh-nf-next{display:flex;align-items:baseline;gap:4px;font-size:11px;white-space:nowrap;color:var(--dsw-alias-label-secondary,#6b6b73)}",
 			".dsh-nf-days{font-weight:700;color:var(--dsh-nf-accent)}",
 			".dsh-nf-today{font-weight:600;color:var(--dsh-nf-accent)}",
-			".dsh-nf-region{font-size:10px;color:var(--dsw-alias-label-tertiary,#8a8a92);white-space:nowrap}",
+			".dsh-nf-next-name{font-weight:600;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px;color:var(--dsw-alias-label-primary,#111)}",
 			"[data-dsh-next-festival].dsh-nf:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c6ef5));outline-offset:2px}",
 			"[data-dsh-next-festival].dsh-nf-row{display:flex;flex-direction:column;gap:12px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}",
 			".dsh-nf-head{display:flex;justify-content:space-between;align-items:baseline;gap:24px}",
@@ -1029,8 +1037,15 @@ window.__ModuleLoader__.load({
 				];
 				if (info.regions.length > 1) title.push(copy.selected + colon + selectedNames);
 				if (entry.approx) title.push(copy.approxNote);
-				if (info.upcoming.length > 1) title.push(copy.after + colon + info.upcoming.slice(1).map(labelOf).join(" · "));
-				if (info.sameDay.length > 1) title.push(copy.sameDay + colon + info.sameDay.slice(1).map(labelOf).join(" · "));
+				if (info.sameDay.length > 1) {
+					title.push(copy.sameDay + colon);
+					for (const e of info.sameDay) title.push("  " + labelOf(e));
+				}
+				const later = info.upcoming.slice(1).filter(function (e) { return e.date !== entry.date; });
+				if (later.length > 0) {
+					title.push(copy.after + colon);
+					for (const e of later) title.push("  " + labelOf(e));
+				}
 				title.push(copy.timezone + colon + entry.region.zone);
 				const aria = [
 					copy.title, name, approxDate,
@@ -1043,7 +1058,8 @@ window.__ModuleLoader__.load({
 				];
 				if (info.regions.length > 1) aria.push(copy.selected + " " + selectedNames);
 				if (entry.approx) aria.push(copy.approxNote);
-				if (info.upcoming.length > 1) aria.push(copy.after + " " + info.upcoming.slice(1).map(labelOf).join(", "));
+				if (info.sameDay.length > 1) aria.push(copy.sameDay + " " + info.sameDay.map(labelOf).join(", "));
+				if (later.length > 0) aria.push(copy.after + " " + later.map(labelOf).join(", "));
 				return h("div", {
 					className: "dsh-nf",
 					"data-dsh-next-festival": "badge",
@@ -1059,11 +1075,11 @@ window.__ModuleLoader__.load({
 					h("span", { className: "dsh-nf-ink", key: "ink", "aria-hidden": true }),
 					h("div", { className: "dsh-nf-body", key: "body" }, [
 						h("div", { className: "dsh-nf-top", key: "top" }, [
-							h("span", { className: "dsh-nf-name", key: "name" }, name),
-							h("span", { className: "dsh-nf-date", key: "date" }, approxDate)
+							h("span", { className: "dsh-nf-name", key: "name" }, termName(term.current, locale)),
+							h("span", { className: "dsh-nf-date", key: "date" }, shortInstant(term.currentAt, locale))
 						]),
 						h("div", { className: "dsh-nf-next", key: "next" }, [
-							h("span", { className: "dsh-nf-region", key: "region" }, regionName + " · "),
+							h("span", { className: "dsh-nf-next-name", key: "name" }, name),
 							countdown
 						])
 					])

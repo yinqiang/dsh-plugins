@@ -7,14 +7,14 @@ The next festival or solar term across the regions you pick, with a countdown, a
 ## What you get
 
 ```
-┃ 冬至   12月22日
-┃ 中国大陆 · 还有 10 天
+┃ 大雪   12月7日
+┃ 冬至 还有 10 天
 ```
 
 - **Placement:** `conversation.header.leading`, the resident top-left seat of the main panel — the same place the old solar-term badge used. The badge sits in the header flow; it is no longer draggable.
-- The first line is the next festival **or solar term** and its date. The bar on the left is coloured by kind: red for a public holiday, gold for a traditional one, green for an ethnic one, violet for a religious one, and the season's colour for a solar term (green / gold / ochre / blue-black for spring / summer / autumn / winter).
-- The second line names the region this date belongs to, ahead of the countdown; on the day itself it reads "就是今天" / "today". An approximate date carries "约" / "approx." beside the date itself. With several regions selected, the badge still shows the single soonest candidate across all of them.
-- Hovering, or focusing the badge with the keyboard, shows the festival's region, every selected region, kind, local calendar day, time zone, the next two dates (each labelled with its region), and a note when a date is approximate. It also carries the solar-term window: **current solar term and next solar term with their exact transition moments to the minute**, plus the local UTC offset. The same summary is in the badge's accessible label.
+- The first line is the **current solar term** and the date it began, the same two-line shape the old solar-term badge used. The bar on the left is coloured by the next date's kind: red for a public holiday, gold for a traditional one, green for an ethnic one, violet for a religious one, and the season's colour for a solar term (green / gold / ochre / blue-black for spring / summer / autumn / winter).
+- The second line names the **next festival or solar term** followed by the countdown; on the day itself it reads "就是今天" / "today". Region names, the approximate flag and other detail live in the hover tip, not in the badge. With several regions selected, the badge still shows the single soonest candidate across all of them.
+- Hovering, or focusing the badge with the keyboard, shows the festival's region, every selected region, kind, local calendar day, time zone, and a note when a date is approximate. It also carries the solar-term window: **current solar term and next solar term with their exact transition moments to the minute**, plus the local UTC offset. **Dates shared by several selected regions are listed one per line** under "Also on this day", and the following dates get their own lines too. The same summary is in the badge's accessible label.
 - It re-checks the clock every 30 seconds, refreshes when the window becomes visible again, and rolls over to the following date after the day ends.
 
 ## Regions
