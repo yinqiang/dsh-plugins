@@ -459,7 +459,8 @@ window.__ModuleLoader__.load({
 			return locale.indexOf("zh") === 0 ? term.zh : term.en;
 		}
 
-		/** The 24 solar terms join every region's festival candidates. */
+		/** The 24 solar terms belong to the Chinese calendar: mainland China, Hong Kong, Macau and Taiwan only. */
+		const TERM_REGIONS = ["cn", "hk", "mo", "tw"];
 		const TERM_FESTIVALS = TERMS.map(function (term, index) {
 			return {
 				id: "term" + index,
@@ -641,7 +642,9 @@ window.__ModuleLoader__.load({
 			if (yearCache.has(cacheKey)) return yearCache.get(cacheKey);
 			const region = REGIONS.filter(function (r) { return r.id === regionId; })[0] || REGIONS[0];
 			const list = [];
-			for (const festival of (FESTIVALS[regionId] || []).concat(TERM_FESTIVALS)) {
+			const own = FESTIVALS[regionId] || [];
+			const festivals = TERM_REGIONS.indexOf(regionId) !== -1 ? own.concat(TERM_FESTIVALS) : own;
+			for (const festival of festivals) {
 				const resolved = dateFor(festival, year, region.zone, true);
 				if (resolved === null) continue;
 				list.push({
@@ -692,12 +695,15 @@ window.__ModuleLoader__.load({
 				const own = candidates.filter(function (e) { return e.region.id === region.id; })[0];
 				if (own) perRegion.push(own);
 			}
+			const afterFirst = next === null ? null : candidates.filter(function (e) { return e.date !== next.date; })[0];
+			const following = afterFirst ? candidates.filter(function (e) { return e.date === afterFirst.date; }) : [];
 			return {
 				regions: sources,
 				next: next,
 				days: next === null ? -1 : next.days,
 				upcoming: candidates.slice(0, 12),
 				perRegion: perRegion,
+				following: following,
 				sameDay: next === null ? [] : candidates.filter(function (e) {
 					return e.date === next.date && e.days === next.days;
 				})
@@ -711,7 +717,7 @@ window.__ModuleLoader__.load({
 			zh: {
 				title: "下一个节日",
 				region: "节日地区",
-				regionDesc: "可多选国家或地区；徽标显示所有选中地区里最近的一个节日或节气，hover 里列出各地区的下一个节日和之后的节日。保存后立即更新。",
+				regionDesc: "可多选国家或地区；徽标显示所有选中地区里最近的一个节日，hover 里列出各地区的下一个节日和再下一个日期的节日。二十四节气只属于中国大陆与港澳台。保存后立即更新。",
 				selected: "已选",
 				atLeastOne: "至少要保留一个地区。",
 				groupCn: "中国大陆与港澳台",
@@ -750,7 +756,7 @@ window.__ModuleLoader__.load({
 			en: {
 				title: "Next festival",
 				region: "Festival region",
-				regionDesc: "Pick several countries or regions; the badge shows the soonest festival or solar term across them, and the hover tip lists each region's next festival and the festivals that follow. Saving applies immediately.",
+				regionDesc: "Pick several countries or regions; the badge shows the soonest festival across them, and the hover tip lists each region's next festival and only the next date after it. The 24 solar terms belong to the Chinese regions alone. Saving applies immediately.",
 				selected: "Selected",
 				atLeastOne: "Keep at least one region.",
 				groupCn: "Mainland China, Hong Kong, Macau and Taiwan",
@@ -1040,7 +1046,7 @@ window.__ModuleLoader__.load({
 						h("span", { className: "dsh-nf-days", key: "count" }, String(info.days)),
 						h("span", { key: "unit" }, copy.days)
 					]);
-				const later = info.upcoming.filter(function (e) { return e.date !== entry.date; }).slice(0, 6);
+				const later = info.following;
 				const rows = [{ text: copy.selected + colon + selectedNames, kind: "selected" }];
 				for (const e of info.perRegion) {
 					rows.push({ text: labelOf(e), kind: e.date === entry.date ? "lead" : "region" });

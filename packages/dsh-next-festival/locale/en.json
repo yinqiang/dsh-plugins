@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Next festival",
-    "description": "Shows the next festival or one of the 24 solar terms across the regions you pick, with a countdown, at the top-left of the conversation. This bundle replaces dsh-solar-term: VSOP87D solar-term astronomy and the 24 terms as candidates are included; the hover tip lists each selected region's next festival and the festivals that follow. Choose several regions in this plugin's own page: sidebar Plugins > Installed > Next festival > Festival region. Fixed, lunar, Islamic-calendar, weekday-rule and solar-term dates are computed locally with no network access; a few ethnic and religious festivals follow published year tables and are marked as approximate. The choice is saved in this browser only."
+    "description": "Shows the next festival or one of the 24 solar terms across the regions you pick, with a countdown, at the top-left of the conversation. This bundle replaces dsh-solar-term: VSOP87D solar-term astronomy is included and the 24 terms are candidates only for mainland China, Hong Kong, Macau and Taiwan; the hover tip lists each selected region's next festival and only the next date after it. Choose several regions in this plugin's own page: sidebar Plugins > Installed > Next festival > Festival region. Fixed, lunar, Islamic-calendar, weekday-rule and solar-term dates are computed locally with no network access; a few ethnic and religious festivals follow published year tables and are marked as approximate. The choice is saved in this browser only."
   }
 }
