@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WeCom bridge",
+    "description": "Connect a WeCom AI bot over the WebSocket long connection. Configure it on this page by scanning a QR code or entering a BotID and Secret. Every chat owns its own DSH session; requirements become session prompts, and answers, task progress, and files are pushed back proactively. Supports /new, /sessions, /use, /status, /stop, /files, /read, /write and /get."
+  }
+}

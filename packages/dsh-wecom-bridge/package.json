@@ -1,0 +1,64 @@
+{
+  "name": "dsh-wecom-bridge",
+  "version": "0.2.3",
+  "description": "WeCom AI bot long connection with QR-code or BotID setup: multi-session requirements, proactive progress and files",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "icon.svg",
+    "dsh.bundle.patch.yml",
+    "README.md",
+    "README.zh.md"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "wecom",
+    "wechat-work",
+    "websocket",
+    "long-connection",
+    "remote-control"
+  ],
+  "author": "yinqiang (https://github.com/yinqiang)",
+  "license": "MIT",
+  "homepage": "https://github.com/yinqiang/dsh-plugins/tree/main/packages/dsh-wecom-bridge#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yinqiang/dsh-plugins.git",
+    "directory": "packages/dsh-wecom-bridge"
+  },
+  "bugs": {
+    "url": "https://github.com/yinqiang/dsh-plugins/issues"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh.bundle.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ],
+      "external": []
+    },
+    "marketplace": {
+      "profiles": [
+        "web",
+        "desktop"
+      ],
+      "manualSteps": false,
+      "requiresRestart": true,
+      "requiresBuildApproval": false
+    }
+  }
+}

@@ -13,8 +13,8 @@
 | [`dsh-balance-floater`](./packages/dsh-balance-floater) | 余额贴在左下角头像按钮右侧，余额一掉就飘出街机风格的伤害数字 | UI |
 | [`dsh-theme-picker`](./packages/dsh-theme-picker) | 装多个主题包、随时切换、首帧不闪 | 主题 |
 | [`dsh-theme-dracula-pack`](./packages/dsh-theme-dracula-pack) | 给主题管理器用的 Dracula 配色包 | 主题 |
-| [`dsh-solar-term`](./packages/dsh-solar-term) | 对话页左上角的节气牌：当前节气、交节日期、距下一个节气还有几天 | UI |
-| [`dsh-next-festival`](./packages/dsh-next-festival) | 显示中国大陆、港澳台及美英新马的下一个节日，地区在插件自己的页面里选 | UI |
+| [`dsh-next-festival`](./packages/dsh-next-festival) | 显示中国大陆、港澳台及美英新马的下一个节日或节气，已并入原 `dsh-solar-term` 的天文算法 | UI |
+| [`dsh-wecom-bridge`](./packages/dsh-wecom-bridge) | 企微智能机器人长连接，支持扫码或填 BotID 配置：需求转为 DSH Session 提示词，主动推进度、多会话路由、文件操作 | Host + UI |
 
 ## 包名说明
 
@@ -26,8 +26,8 @@
 dsh plugin add dsh-balance-floater
 dsh plugin add dsh-theme-picker
 dsh plugin add dsh-theme-dracula-pack
-dsh plugin add dsh-solar-term
 dsh plugin add dsh-next-festival
+dsh plugin add dsh-wecom-bridge
 ```
 
 装完重启一次 DSH（Loader 行只在启动时读取）。主题包要配 `dsh-theme-picker` 才有用，两个一起装。
@@ -99,11 +99,17 @@ packages/
   dsh-theme-picker/
   dsh-theme-dracula-pack/
     theme/theme.css       作用域写死的调色板
-  dsh-solar-term/
-    locale/*.json         界面文案
   dsh-next-festival/
-    lib/client.js         历法规则、徽标、插件页地区选择器
+    lib/client.js         VSOP87D 节气算法、历法规则、徽标、插件页地区选择器
     locale/*.json         展示信息
+  dsh-wecom-bridge/
+    lib/index.js          宿主半：ctx.effect、凭据、事件监听
+    lib/wecom.js          WebSocket 帧协议与素材上传
+    lib/bridge.js         命令、提示词、进度、文件操作
+    lib/store.js          持久化的 chat -> Session 绑定表
+    lib/config-api.js     扫码接入与凭据写入路由
+    lib/qr.js             零依赖 QR SVG 编码器
+    lib/client.js         插件详情页里的配置面板
 scripts/
   install.mjs             本地软链安装（链接 + bundles + 依赖）
   pack.mjs                打包成 dist/*.tgz

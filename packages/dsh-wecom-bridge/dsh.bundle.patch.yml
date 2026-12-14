@@ -1,0 +1,19 @@
+# dsh-wecom-bridge bundle layer.
+# Inserted once the package name appears in dsh.profile.bundles.
+# Override this row's config in the profile's cordis.patch.yml to enter the
+# BotID and Secret (or set WECOM_BOT_ID / WECOM_BOT_SECRET in the environment).
+- insert:
+    - id: wecom-bridge
+      name: dsh-wecom-bridge
+      config:
+        botId: ''
+        secretRef: WECOM_BOT_SECRET
+        qrSource: dsh-wecom-bridge
+        wsUrl: wss://openws.work.weixin.qq.com
+        heartbeatMs: 30000
+        defaultCwd: ''
+        progress: true
+        ackText: 收到，正在处理…
+        maxFileBytes: 20971520
+        saveInboundFiles: true
+        allowedUserIds: []

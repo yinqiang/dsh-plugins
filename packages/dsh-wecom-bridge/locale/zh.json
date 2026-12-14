@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "企业微信桥接",
+    "description": "通过智能机器人 WebSocket 长连接接入企业微信；在本页用扫码或填写 BotID + Secret 完成配置。每个会话对应独立的 DSH session：发来的需求转为会话提示，回答、任务进度与文件主动推送回企微。支持 /new、/sessions、/use、/status、/stop、/files、/read、/write、/get 命令。"
+  }
+}

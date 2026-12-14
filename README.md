@@ -13,8 +13,8 @@ Every package declares `dsh.bundle` — the manifest field the Harness plugin li
 | [`dsh-balance-floater`](./packages/dsh-balance-floater) | Puts the account balance beside the sidebar account button, and pops arcade damage numbers whenever it drops | UI |
 | [`dsh-theme-picker`](./packages/dsh-theme-picker) | Installs any number of theme packs and switches between them instantly, with no reload and no first-paint flash | Theme |
 | [`dsh-theme-dracula-pack`](./packages/dsh-theme-dracula-pack) | A Dracula palette pack for the theme picker | Theme |
-| [`dsh-solar-term`](./packages/dsh-solar-term) | A solar-term badge at the top-left of the conversation: the current term, its exact moment, and the days until the next one | UI |
-| [`dsh-next-festival`](./packages/dsh-next-festival) | The next festival for Mainland China, Hong Kong, Macau, Taiwan, the US, UK, Singapore or Malaysia, with a region picker on the plugin's own page | UI |
+| [`dsh-next-festival`](./packages/dsh-next-festival) | Next festival or solar term for Mainland China, Hong Kong, Macau, Taiwan, the US, UK, Singapore or Malaysia, with the solar-term astronomy merged from the retired `dsh-solar-term` | UI |
+| [`dsh-wecom-bridge`](./packages/dsh-wecom-bridge) | WeCom AI bot long connection with QR-code or BotID setup: requirements become DSH Session prompts, with proactive progress, multi-session routing and file operations | Host + UI |
 
 ## Package names
 
@@ -26,8 +26,8 @@ Every package declares `dsh.bundle` — the manifest field the Harness plugin li
 dsh plugin add dsh-balance-floater
 dsh plugin add dsh-theme-picker
 dsh plugin add dsh-theme-dracula-pack
-dsh plugin add dsh-solar-term
 dsh plugin add dsh-next-festival
+dsh plugin add dsh-wecom-bridge
 ```
 
 Restart DSH once afterwards — Loader rows are read at start-up only.
@@ -101,11 +101,17 @@ packages/
   dsh-theme-picker/
   dsh-theme-dracula-pack/
     theme/theme.css       palette, scoped by the file itself
-  dsh-solar-term/
-    locale/*.json         user-facing strings
   dsh-next-festival/
-    lib/client.js         calendar rules, badge, and the plugin-page region picker
+    lib/client.js         VSOP87D solar terms, calendar rules, badge, and the plugin-page region picker
     locale/*.json         display metadata
+  dsh-wecom-bridge/
+    lib/index.js          host half: ctx.effect, credentials, event listeners
+    lib/wecom.js          WebSocket frame protocol and media upload
+    lib/bridge.js         commands, prompts, progress, file operations
+    lib/store.js          durable chat -> Session routing table
+    lib/config-api.js     QR onboarding and credential-save routes
+    lib/qr.js             dependency-free QR SVG encoder
+    lib/client.js         config page in the plugin's detail page
 scripts/
   install.mjs             local link install (link + bundles + dependencies)
   pack.mjs                pack every package into dist/*.tgz
