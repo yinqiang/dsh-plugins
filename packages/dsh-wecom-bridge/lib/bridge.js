@@ -482,6 +482,15 @@ export class Bridge {
     }
   }
 
+  /** The full, untruncated context behind an approval card. */
+  approvalBrief(toolName, reason) {
+    const lines = ['**⚠️ DSH 审批请求**', `工具：\`${String(toolName || 'tool')}\``]
+    const detail = String(reason || '').trim()
+    if (detail !== '') lines.push('', detail)
+    lines.push('', '请在下方卡片点「允许一次」或「拒绝」。')
+    return byteTruncate(lines.join('\n'), 4000)
+  }
+
   /**
    * Claim an approval only for a WeCom-bound Session. Anything else is handed
    * back to the normal answerer chain so an approval never hangs because of us.
@@ -538,6 +547,11 @@ export class Bridge {
     timer.unref?.()
 
     this.approvals.set(taskId, { key, target, userid: binding?.userid || '', settle, fallback })
+    try {
+      await this.conn.sendMarkdown(target, this.approvalBrief(req?.toolName, reason))
+    } catch (error) {
+      this.log(`approval brief failed: ${String(error)}`)
+    }
     try {
       await this.conn.sendTemplateCard(target, this.approvalCard(taskId, req?.toolName, reason))
       this.log(`approval card sent: task=${taskId} session=${String(sessionId)} chat=${key}`)
@@ -623,6 +637,35 @@ export class Bridge {
     return this.questions.size
   }
 
+  /**
+   * A card's `main_title.desc` is capped by WeCom, so a plan markdown or a
+   * long decision would be cut away. Send the complete question, detail (the
+   * plan markdown for `plan-review`), and option descriptions as text first,
+   * then let the card carry only the clickable choices.
+   */
+  questionBrief(question, index, total) {
+    const options = Array.isArray(question?.options) ? question.options : []
+    const isPlan = question?.intent?.kind === 'plan-review'
+    const lines = [isPlan ? '**📐 计划待审阅**' : '**❓ 需要你的决策**']
+    if (total > 1) lines[0] += `（${String(index + 1)}/${String(total)}）`
+    const header = shortTitle(String(question?.header || ''), 80)
+    const prompt = String(question?.question || '').trim()
+    const detail = String(question?.detail || '').trim()
+    if (header !== '') lines.push(`**${header}**`)
+    if (prompt !== '') lines.push(prompt)
+    if (detail !== '') lines.push('', detail)
+    if (options.length > 0) {
+      lines.push('', '**选项**')
+      for (let item = 0; item < options.length; item += 1) {
+        const label = String(options[item]?.label ?? '')
+        const description = shortTitle(String(options[item]?.description ?? ''), 200)
+        lines.push(`${String(item + 1)}. ${label}${description !== '' ? ` · ${description}` : ''}`)
+      }
+    }
+    lines.push('', '请在下方卡片中点选；也可以点「自定义」后直接发文字，或点「跳过」。')
+    return byteTruncate(lines.join('\n'), 4000)
+  }
+
   questionCard(taskId, question, selected) {
     const options = Array.isArray(question.options) ? question.options : []
     const multi = question.multiSelect === true
@@ -653,6 +696,12 @@ export class Bridge {
     pending.currentCard = cardId
     pending.cardTasks.add(cardId)
     this.questionCards.set(cardId, { batchId: pending.id, index })
+    try {
+      await this.conn.sendMarkdown(pending.target,
+        this.questionBrief(pending.questions[index], index, pending.questions.length))
+    } catch (error) {
+      this.log(`question brief send failed: ${String(error)}`)
+    }
     try {
       await this.conn.sendTemplateCard(pending.target, this.questionCard(cardId, pending.questions[index], [...pending.selections]))
     } catch (error) {

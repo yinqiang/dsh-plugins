@@ -7,10 +7,13 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 function fixture(config = {}) {
   const sent = []
+  const briefs = []
+  const events = []
   const updated = []
   const conn = {
     ready: true,
-    sendTemplateCard: async (target, card) => { sent.push({ target, card }) },
+    sendMarkdown: async (target, text) => { briefs.push({ target, text }); events.push('markdown') },
+    sendTemplateCard: async (target, card) => { sent.push({ target, card }); events.push('card') },
     updateTemplateCard: async (frame, card) => { updated.push({ frame, card }) },
   }
   const store = {
@@ -26,7 +29,7 @@ function fixture(config = {}) {
     signal: new AbortController().signal,
     log: () => {},
   })
-  return { bridge, conn, sent, updated }
+  return { bridge, conn, sent, updated, briefs, events }
 }
 
 const request = { agent: { id: 's1' }, toolName: 'bash', reason: 'delete a temp directory' }
@@ -119,4 +122,19 @@ test('failure to send the card delegates to the GUI', async () => {
   assert.equal(delegated, true)
   assert.equal(outcome, 'unavailable')
   assert.equal(bridge.pendingApprovals(), 0)
+})
+
+test('the approval card is preceded by a brief with the full reason', async () => {
+  const { bridge, sent, briefs, events } = fixture()
+  const reason = '需要在仓库外写入 12 个文件，其中包含配置目录与日志目录；请先确认这些路径，再决定是否允许本次执行。'
+  const result = bridge.onApproval({ agent: { id: 's1' }, toolName: 'bash', reason }, async () => 'rejected')
+  await tick()
+  assert.deepEqual(events, ['markdown', 'card'])
+  assert.match(briefs[0].text, /审批请求/)
+  assert.match(briefs[0].text, /bash/)
+  assert.match(briefs[0].text, /请先确认这些路径，再决定是否允许本次执行/)
+  assert.equal(briefs[0].target.chatid, sent[0].target.chatid)
+
+  await bridge.onCardEvent(click(sent[0].card.task_id, sent[0].card.button_list[0].key))
+  assert.equal(await result, 'allowed-once')
 })
