@@ -213,6 +213,7 @@ export class Bridge {
     this.questionTimeoutMs = Math.max(1_000, Number(this.config.questionTimeoutMs) || APPROVAL_TTL_MS)
     this.modelLists = new Map()
     this.modelCatalogCache = { at: 0, rows: [] }
+    this.permissionLists = new Map()
   }
 
   service(name) {
@@ -894,6 +895,92 @@ export class Bridge {
       `✅ 已切换当前会话模型：\`${installed.provider}/${installed.model}\`（默认也已更新）。`)
   }
 
+  /**
+   * DSH's permission presets bundle a sandbox mode and an approval policy.
+   * `ctx.permissionPresets` is not a hard dependency: other compositions may
+   * leave it out, in which case the command reports that instead of guessing.
+   */
+  async permissionCatalog() {
+    const presets = this.service('permissionPresets')
+    if (!presets || typeof presets.catalog !== 'function') throw new Error('权限服务在当前组合中不可用')
+    const catalog = await presets.catalog()
+    const options = (catalog?.options || []).filter(
+      (option) => option && typeof option.value === 'string' && option.value !== '')
+    return { presets, options }
+  }
+
+  permissionSpec(presets, value) {
+    try {
+      const spec = typeof presets.resolve === 'function' ? presets.resolve(value) : undefined
+      if (spec?.sandbox && spec?.approval) return `沙箱 ${spec.sandbox} · 审批 ${spec.approval}`
+    } catch { /* a live-only preset such as auto may not resolve */ }
+    return ''
+  }
+
+  async permissionCurrent(presets, sessionId) {
+    try {
+      const session = this.ctx.sessions?.get?.(sessionId)
+      if (session && typeof presets.current === 'function') return presets.current(session)
+    } catch (error) {
+      this.log(`permission current read failed: ${String(error)}`)
+    }
+    try {
+      const projection = await this.ctx.sessionController.projections({ sessionId }, this.signal)
+      const value = projection?.values?.permissions?.currentValue
+      if (typeof value === 'string' && value !== '') return value
+    } catch (error) {
+      this.log(`permission projection read failed: ${String(error)}`)
+    }
+    return '(unknown)'
+  }
+
+  async commandPermissions(frame, key, argument) {
+    const usage = '用法：`/permissions` 列出可选权限，`/permissions <编号|名称>` 切换当前会话的权限预设。'
+    const { presets, options } = await this.permissionCatalog()
+    this.permissionLists.set(key, options)
+    if (options.length === 0) return this.answerTo(frame, key, `当前没有可选权限预设。\n\n${usage}`)
+
+    if (argument === '') {
+      const sessionId = this.store.get(key)?.sessionId
+      const current = sessionId ? await this.permissionCurrent(presets, sessionId) : '(未绑定会话)'
+      const lines = options.map((option, index) => {
+        const pieces = [`${String(index + 1)}. \`${option.value}\``]
+        if (option.name && option.name !== option.value) pieces.push(String(option.name))
+        if (option.description) pieces.push(shortTitle(option.description, 90))
+        const spec = this.permissionSpec(presets, option.value)
+        if (spec !== '') pieces.push(spec)
+        return `${pieces.join(' · ')}${option.value === current ? ' 👉' : ''}`
+      })
+      return this.answerTo(frame, key,
+        `**当前会话权限**\n\n当前：\`${current}\`\n\n${lines.join('\n')}\n\n` +
+        `共 ${String(options.length)} 项。${usage}\n切换只作用于当前会话（沙箱模式 + 审批策略）。`)
+    }
+
+    let selected
+    if (/^\d+$/.test(argument)) {
+      selected = options[Number(argument) - 1]
+      if (!selected) return this.answerTo(frame, key, `没有编号 ${argument} 的权限预设。${usage}`)
+    } else {
+      selected = options.find((option) => option.value === argument)
+      if (!selected) {
+        return this.answerTo(frame, key,
+          `没有这个权限预设 \`${argument}\`。先用 /permissions 查看可选项。\n\n${usage}`)
+      }
+    }
+
+    const commands = this.service('commands')
+    if (!commands || typeof commands.execute !== 'function') throw new Error('命令服务在当前组合中不可用')
+    const sessionId = await this.ensureSession(key)
+    const resolved = await this.ctx.sessionController.resolveAgent(sessionId)
+    const agent = resolved?.agent
+    if (!agent) throw new Error('会话当前没有可执行的 Agent')
+    const execution = await commands.execute(agent, `/permission ${selected.value}`, [], this.signal)
+    if (!execution) throw new Error('/permission 命令在当前组合中不可用')
+    if (execution.result?.kind === 'error') throw new Error(errorText(execution.result.text || '/permission 命令执行失败'))
+    return this.answerTo(frame, key,
+      `✅ 已切换当前会话权限：\`${selected.value}\`（沙箱模式与审批策略按预设生效）。`)
+  }
+
   async handleCommand(frame, key, line) {
     const [raw, ...args] = line.split(/\s+/)
     const command = raw.toLowerCase()
@@ -910,6 +997,7 @@ export class Bridge {
       case '/sessions': return this.commandSessions(frame, key)
       case '/use': return this.commandUse(frame, key, argument)
       case '/models': return this.commandModels(frame, key, argument)
+      case '/permissions': return this.commandPermissions(frame, key, argument)
       case '/testcard': return this.commandTestCard(frame, key)
       case '/stop': return this.commandStop(frame, key, binding)
       case '/progress': return this.commandProgress(frame, key, argument)
@@ -1128,6 +1216,7 @@ const HELP = [
   '- `/sessions` 按名称列出会话',
   '- `/use <编号|ID>` 切换到已有会话',
   '- `/models [编号|provider/model]` 列出/切换当前会话模型',
+  '- `/permissions [编号|名称]` 列出/切换当前会话权限（沙箱 + 审批）',
   '- `/status` 连接与会话状态',
   '- `/stop` 停止当前会话',
   '- `/progress on|off` 开关结果/决策推送',
