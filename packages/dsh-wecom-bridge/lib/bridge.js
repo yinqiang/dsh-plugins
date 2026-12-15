@@ -208,6 +208,12 @@ export class Bridge {
     this.state = { connected: false, authenticated: false, detail: 'starting' }
     this.approvals = new Map()
     this.approvalTimeoutMs = Math.max(1_000, Number(this.config.approvalTimeoutMs) || APPROVAL_TTL_MS)
+    this.modelLists = new Map()
+    this.modelCatalogCache = { at: 0, rows: [] }
+  }
+
+  service(name) {
+    return typeof this.ctx.get === 'function' ? this.ctx.get(name) : undefined
   }
 
   onState(next) {
@@ -576,6 +582,85 @@ export class Bridge {
     }
   }
 
+  async modelCatalog() {
+    if (Date.now() - this.modelCatalogCache.at < 60_000 && this.modelCatalogCache.rows.length > 0) {
+      return this.modelCatalogCache.rows
+    }
+    const llm = this.service('llm')
+    if (!llm || typeof llm.listProviders !== 'function') throw new Error('模型服务在当前组合中不可用')
+    const providers = await llm.listProviders()
+    const rows = []
+    const seen = new Set()
+    for (const provider of providers || []) {
+      let models = []
+      try {
+        models = typeof llm.listModels === 'function' ? await llm.listModels(provider.id) : []
+      } catch (error) {
+        this.log(`model list for ${provider.id} failed: ${String(error)}`)
+        continue
+      }
+      for (const model of models || []) {
+        const id = String(model.id || '')
+        if (id === '') continue
+        const name = `${provider.id}/${id}`
+        if (seen.has(name)) continue
+        seen.add(name)
+        rows.push({ provider: provider.id, id, name, label: String(model.name || id) })
+        if (rows.length >= 60) break
+      }
+      if (rows.length >= 60) break
+    }
+    this.modelCatalogCache = { at: Date.now(), rows }
+    return rows
+  }
+
+  currentModelText() {
+    try {
+      const selected = this.service('agentDefaultModel')?.currentSelection?.()
+      if (selected?.provider && selected?.model) return `${selected.provider}/${selected.model}`
+    } catch (error) {
+      this.log(`current model read failed: ${String(error)}`)
+    }
+    return '(unknown)'
+  }
+
+  async commandModels(frame, key, argument) {
+    const usage = '用法：`/models` 列出模型，`/models <编号>` 按本会话最近一次列表选择，或 `/models <provider>/<model>` 直接指定。'
+    const rows = await this.modelCatalog()
+    if (rows.length === 0) return this.answerTo(frame, key, '当前没有可用模型。\n\n' + usage)
+    this.modelLists.set(key, rows)
+
+    if (argument === '') {
+      const lines = rows.map((row, index) => `${String(index + 1)}. \`${row.provider}/${row.id}\`${row.label !== row.id ? ` · ${row.label}` : ''}`)
+      return this.answerTo(frame, key,
+        `**可用模型**（当前默认：\`${this.currentModelText()}\`）\n\n${lines.join('\n')}\n\n` +
+        `共 ${String(rows.length)} 个。${usage}\n切换只作用于当前会话，并会记住为默认。`)
+    }
+
+    let selected
+    if (/^\d+$/.test(argument)) {
+      selected = rows[Number(argument) - 1]
+      if (!selected) return this.answerTo(frame, key, `没有编号 ${argument} 的模型。${usage}`)
+    } else {
+      const slash = argument.indexOf('/')
+      if (slash <= 0 || slash === argument.length - 1) return this.answerTo(frame, key, usage)
+      const provider = argument.slice(0, slash).trim()
+      const model = argument.slice(slash + 1).trim()
+      selected = rows.find((row) => row.provider === provider && row.id === model)
+      if (!selected) return this.answerTo(frame, key, `列表里没有 \`${provider}/${model}\`。先用 /models 查看可选项。\n\n${usage}`)
+    }
+
+    const sessionId = await this.ensureSession(key)
+    const outcome = await this.ctx.sessionController.selectModel({
+      sessionId,
+      provider: selected.provider,
+      model: selected.id,
+    })
+    const installed = outcome?.selected || selected
+    return this.answerTo(frame, key,
+      `✅ 已切换当前会话模型：\`${installed.provider}/${installed.model}\`（默认也已更新）。`)
+  }
+
   async handleCommand(frame, key, line) {
     const [raw, ...args] = line.split(/\s+/)
     const command = raw.toLowerCase()
@@ -589,6 +674,7 @@ export class Bridge {
       case '/new': return this.commandNew(frame, key, argument)
       case '/sessions': return this.commandSessions(frame, key)
       case '/use': return this.commandUse(frame, key, argument)
+      case '/models': return this.commandModels(frame, key, argument)
       case '/stop': return this.commandStop(frame, key, binding)
       case '/progress': return this.commandProgress(frame, key, argument)
       case '/files': return this.commandFiles(frame, key, argument)
@@ -770,6 +856,7 @@ const HELP = [
   '- `/new [目录]` 新建并绑定会话',
   '- `/sessions` 按名称列出会话',
   '- `/use <编号|ID>` 切换到已有会话',
+  '- `/models [编号|provider/model]` 列出/切换当前会话模型',
   '- `/status` 连接与会话状态',
   '- `/stop` 停止当前会话',
   '- `/progress on|off` 开关结果/决策推送',

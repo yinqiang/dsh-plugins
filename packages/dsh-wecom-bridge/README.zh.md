@@ -12,6 +12,7 @@
 - **多 session**：单聊/群聊各自绑定一个 DSH Session，绑定关系存在 `~/.dsh/dsh-wecom-bridge/state.json`，重启不丢；从 GUI 里发起的工作也会把结果送到绑定的会话。
 - **安静的消息流（确认 + 结果 + 决策）**：收到需求先回一条 `收到，正在处理…` 确认，之后不发思考预览、不用 `stream` 刷新、不推工具/步骤/todo/压缩等流程信息。一轮只产生**一条** `aibot_respond_msg` markdown 回复（最终回答）；没有回调窗口时（例如 GUI 发起）改用 `aibot_send_msg` markdown 主动推送。只有明确的决策事件（`approval/asked`、`approval/decided`、`goal/change`、`plan/mode`，每轮最多 3 条）和报错会额外发消息。确认与结果共用同一串行队列，保证同一 `req_id` 的回复逐条等回执。这样避开企微 30 条/分钟、1000 条/小时的频率限制，以及 10 分钟流式窗口、约 85 个中间帧上限、content 全量刷新等约束。
 - **审批按钮**：绑定会话里 DSH 请求工具审批时，该会话会收到带 `允许一次` / `拒绝` 的 `button_interaction` 卡片；点击后完成 DSH 审批并更新卡片结果。其他会话或用户点击会被忽略；发送失败、会话未绑定或超过 `approvalTimeoutMs` 无人点击时，审批交回 GUI 处理。
+- **聊天内切换模型**：`/models` 列出可用的 provider/model 与当前默认；`/models <编号>` 或 `/models <provider>/<model>` 切换绑定会话的模型，并记住为默认。
 - **文件操作**：收到的文件/图片/视频下载后按每条消息独立的 `aeskey` 解密（AES-256-CBC、32 字节 PKCS#7），通过 `ctx.fileUploads.uploadStream` 变成会话文件附件，同时复制到 `<cwd>/.dsh-wecom-inbox/`。`/get` 从会话的组合文件系统读文件，经 `aibot_upload_media_init/chunk/finish` 上传后发回企微；`/files`、`/read`、`/write` 负责列目录、读、写。
 - **命令**：`/new`、`/sessions`、`/use`、`/status`、`/stop`、`/progress`、`/files`、`/read`、`/write`、`/get`、`/whoami`、`/help`。
 
@@ -92,6 +93,7 @@ Secret 通过凭据服务读取（它也能读到进程环境变量和 `.env`）
 | `/new [目录]` | 新建并绑定一个 DSH Session，可指定目录。 |
 | `/sessions` | 按**会话标题**列出可见 Session（通过 `sessionQuery.readTitleSnapshots` 读取，回退活动会话与投影提示），附短 ID、聊天绑定与运行状态。 |
 | `/use <编号\|ID>` | 把当前会话切到另一个 Session。 |
+| `/models [编号\|provider/model]` | 列出可用模型或切换绑定会话的模型。 |
 | `/status` | 连接状态、绑定 Session、Agent 状态、cwd、绑定数。 |
 | `/stop` | 取消绑定 Session 的当前轮次。 |
 | `/progress on\|off` | 开关当前会话的结果/决策推送（工具与思考始终不推）。 |

@@ -12,6 +12,7 @@ No public IP, no callback URL, no AES signature handshake, and no npm dependenci
 - **Multiple sessions**: each single chat or group binds to its own DSH Session. Bindings live in `~/.dsh/dsh-wecom-bridge/state.json` and survive restarts. Work started in the GUI also delivers its result to the bound chat.
 - **Quiet message flow (ack + results + decisions)**: one `收到，正在处理…` acknowledgement on the callback, then no thinking preview, no `stream` refreshes, no tool/step/todo/compaction lines. A turn produces **one** `aibot_respond_msg` markdown reply with the final assistant answer (or `aibot_send_msg` markdown when there is no callback window, e.g. GUI-started work). Only explicit decisions (`approval/asked`, `approval/decided`, `goal/change`, `plan/mode`, capped at 3 per run) and errors add messages. The acknowledgement shares the run's serial queue so replies under one `req_id` wait for their ack. This avoids WeCom's 30/min + 1000/hour budget, 10-minute stream window, ~85 intermediate-frame cap and full-content refresh semantics.
 - **Approval buttons**: when a bound Session asks for tool approval, that chat receives a `button_interaction` card with `允许一次` / `拒绝`. A click settles the DSH approval and updates the card with the decision. Clicks from another chat or user are ignored; if sending fails, the Session is unbound, or nobody answers before `approvalTimeoutMs`, the request is left to the normal GUI answerer.
+- **Model switching from chat**: `/models` lists the available provider/model routes with the current default; `/models <n>` or `/models <provider>/<model>` switches the bound Session and remembers the choice as the default.
 - **File operations**: inbound files/images/videos are downloaded, decrypted (per-file `aeskey`, AES-256-CBC, 32-byte PKCS#7), staged through `ctx.fileUploads.uploadStream` as prompt file receipts, and copied into `<cwd>/.dsh-wecom-inbox/`. `/get` reads a file from the Session's composed filesystem and uploads it back over `aibot_upload_media_init/chunk/finish` + `aibot_send_msg`. `/files`, `/read`, `/write` cover listing, reading and writing.
 - **Commands**: `/new`, `/sessions`, `/use`, `/status`, `/stop`, `/progress`, `/files`, `/read`, `/write`, `/get`, `/whoami`, `/help`.
 
@@ -92,6 +93,7 @@ Send any text, file, image or mixed message to the bot and it becomes a `session
 | `/new [目录]` | Create and bind a fresh DSH Session, optionally in a directory. |
 | `/sessions` | List visible Sessions by **display title** (read through `sessionQuery.readTitleSnapshots`, with live-session and projection fallbacks), plus short id, chat binding and running state. |
 | `/use <编号\|ID>` | Point this chat at another Session. |
+| `/models [编号\|provider/model]` | List available models or switch the bound Session's model. |
 | `/status` | Connection state, bound Session, agent state, cwd, binding count. |
 | `/stop` | Cancel the active turn of the bound Session. |
 | `/progress on\|off` | Toggle result/decision pushes for this chat (tools and thinking are never pushed). |
