@@ -37,7 +37,7 @@ function click(cardId, action, suffix = '') {
     body: {
       chattype: 'single',
       from: { userid: 'u1' },
-      event: { event_key: `${action}:${cardId}${suffix}`, task_id: cardId },
+      event: { eventtype: 'template_card_event', template_card_event: { event_key: `${action}:${cardId}${suffix}`, task_id: cardId } },
     },
   }
 }

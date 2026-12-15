@@ -35,7 +35,7 @@ const click = (taskId, key, userid = 'u1') => ({
   body: {
     chattype: 'single',
     from: { userid },
-    event: { event_key: key, task_id: taskId },
+    event: { eventtype: 'template_card_event', template_card_event: { event_key: key, task_id: taskId } },
   },
 })
 
@@ -82,13 +82,13 @@ test('a click from another chat or user is ignored', async () => {
   assert.equal(bridge.pendingApprovals(), 1)
 
   const mismatched = click(taskId, `approve:${taskId}`)
-  mismatched.body.event.task_id = 'another-task'
+  mismatched.body.event.template_card_event.task_id = 'another-task'
   await bridge.onCardEvent(mismatched)
   assert.equal(bridge.pendingApprovals(), 1)
 
   await bridge.onCardEvent({ ...click(taskId, `reject:${taskId}`), body: {
     chattype: 'group', chatid: 'another-group', from: { userid: 'u1' },
-    event: { event_key: `reject:${taskId}`, task_id: taskId },
+    event: { eventtype: 'template_card_event', template_card_event: { event_key: `reject:${taskId}`, task_id: taskId } },
   } })
   assert.equal(bridge.pendingApprovals(), 1)
 

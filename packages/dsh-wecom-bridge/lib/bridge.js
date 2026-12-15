@@ -557,9 +557,10 @@ export class Bridge {
 
   async onCardEvent(frame) {
     const event = frame?.body?.event || {}
-    const eventKey = String(event.event_key ?? event.key ?? event.eventkey
+    const nested = event.template_card_event || {}
+    const eventKey = String(nested.event_key ?? nested.key ?? event.event_key ?? event.key ?? event.eventkey
       ?? frame?.body?.event_key ?? frame?.body?.key ?? '')
-    const taskId = String(event.task_id ?? event.taskid ?? frame?.body?.task_id ?? '')
+    const taskId = String(nested.task_id ?? event.task_id ?? event.taskid ?? frame?.body?.task_id ?? '')
     if (eventKey === '') {
       this.log(`card event without key: body=${JSON.stringify(frame?.body ?? {}).slice(0, 600)}`)
     }
