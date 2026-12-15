@@ -486,9 +486,11 @@ export class Bridge {
    * back to the normal answerer chain so an approval never hangs because of us.
    */
   async onApproval(req, next) {
-    const delegate = typeof next === 'function' ? next : async () => 'unavailable'
     const sessionId = req?.agent?.id
-    const key = this.store.keyForSession(sessionId)
+    const boundKey = this.store.keyForSession(sessionId)
+    this.log(`approval request observed: session=${String(sessionId || '(none)')} chat=${String(boundKey || '(unbound)')} tool=${String(req?.toolName || '')}`)
+    const delegate = typeof next === 'function' ? next : async () => 'unavailable'
+    const key = boundKey
     if (!key || !this.conn.ready) return delegate()
     const binding = this.store.get(key)
     const target = this.targetFor(key)
@@ -725,9 +727,11 @@ export class Bridge {
   }
 
   async onUserQuestion(req, next) {
-    const delegate = typeof next === 'function' ? next : async () => ({ answers: [] })
     const sessionId = req?.agent?.id
-    const key = this.store.keyForSession(sessionId)
+    const boundKey = this.store.keyForSession(sessionId)
+    this.log(`user question observed: session=${String(sessionId || '(none)')} chat=${String(boundKey || '(unbound)')} questions=${String(req?.questions?.length ?? 0)}`)
+    const delegate = typeof next === 'function' ? next : async () => ({ answers: [] })
+    const key = boundKey
     if (!key || !this.conn.ready) return delegate()
     const questions = Array.isArray(req?.questions) ? req.questions : []
     if (questions.length === 0) return delegate()
@@ -781,6 +785,26 @@ export class Bridge {
     this.questions.set(id, pending)
     await this.sendQuestionCard(pending, 0)
     return Promise.race([decision, delegated])
+  }
+
+  async commandTestCard(frame, key) {
+    const binding = this.store.get(key)
+    if (!binding?.chatid) return this.answerTo(frame, key, '当前会话尚未绑定，先发一条消息。')
+    const taskId = randomUUID()
+    try {
+      await this.conn.sendTemplateCard({ chatid: binding.chatid, chatType: binding.chatType === 2 ? 2 : 1 }, {
+        card_type: 'button_interaction',
+        main_title: { title: '按钮测试', desc: '点击任一按钮确认模板卡片能正常显示。' },
+        button_list: [
+          { text: '收到', key: `test:${taskId}`, style: 1 },
+          { text: '取消', key: `testno:${taskId}`, style: 2 },
+        ],
+        task_id: taskId,
+      })
+      return this.answerTo(frame, key, '已发送测试卡片；若只看到这条文字，说明企微没有渲染模板卡片。')
+    } catch (error) {
+      return this.answerTo(frame, key, `测试卡片发送失败：${errorText(error)}`)
+    }
   }
 
   async modelCatalog() {
@@ -876,6 +900,7 @@ export class Bridge {
       case '/sessions': return this.commandSessions(frame, key)
       case '/use': return this.commandUse(frame, key, argument)
       case '/models': return this.commandModels(frame, key, argument)
+      case '/testcard': return this.commandTestCard(frame, key)
       case '/stop': return this.commandStop(frame, key, binding)
       case '/progress': return this.commandProgress(frame, key, argument)
       case '/files': return this.commandFiles(frame, key, argument)
@@ -1074,6 +1099,7 @@ const HELP = [
   '**其他**',
   '- `/whoami` 查看 chatid / userid',
   '- `/help` 显示本列表',
+  '- `/testcard` 发送一张测试按钮卡片（排障用）',
   '',
   '直接发文字或文件 = 向当前 DSH 会话提交需求（每个企微会话独立 session）。',
   '发来的文件会作为会话附件提交，并保存到 `<cwd>/.dsh-wecom-inbox/`。',

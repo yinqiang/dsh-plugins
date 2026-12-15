@@ -118,13 +118,13 @@ export function apply(ctx, config = {}) {
         log(`approval listener failed: ${String(error)}`)
         return next()
       }
-    })
+    }, { prepend: true })
     const offQuestion = ctx.on('user-questions/request', (req, next) => {
       try { return bridge.onUserQuestion(req, next) } catch (error) {
         log(`user-question listener failed: ${String(error)}`)
         return next()
       }
-    })
+    }, { prepend: true })
     log('approval answerer registered')
     log('user-question answerer registered')
     log(`starting: bot=${String(botId || '(unset)')} url=${String(config.wsUrl || 'wss://openws.work.weixin.qq.com')} transport=${conn.transport} state=${stateFile} bindings=${String(store.size)}`)
