@@ -112,7 +112,7 @@ export function apply(ctx, config = {}) {
     const offError = ctx.on('api-session/error', (sessionId, message) => {
       try { bridge.onSessionError(sessionId, message) } catch (error) { log(`session error notify failed: ${String(error)}`) }
     })
-    log(`starting: bot=${String(botId || '(unset)')} url=${String(config.wsUrl || 'wss://openws.work.weixin.qq.com')} state=${stateFile} bindings=${String(store.size)}`)
+    log(`starting: bot=${String(botId || '(unset)')} url=${String(config.wsUrl || 'wss://openws.work.weixin.qq.com')} transport=${conn.transport} state=${stateFile} bindings=${String(store.size)}`)
     api.register()
     conn.start()
     return () => {

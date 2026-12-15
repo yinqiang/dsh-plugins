@@ -11,9 +11,9 @@
  * reuse that callback's `req_id`, while proactive sends mint their own.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { createRequire } from 'node:module'
+import { createRequire, globalPaths } from 'node:module'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 const DEFAULT_WS_URL = 'wss://openws.work.weixin.qq.com'
 const CHUNK_BYTES = 512 * 1024
@@ -32,19 +32,33 @@ const decoder = new TextDecoder()
  * keeps the browser-shaped API. Fall back to the global only when no `ws` can
  * be resolved.
  */
-function resolveWebSocket() {
+function resolveWebSocket(log = () => {}) {
   const anchors = []
   if (process.env.DSH_INSTALL_DIR) anchors.push(process.env.DSH_INSTALL_DIR)
   if (process.env.DSH_PROFILE_DIR) anchors.push(join(process.env.DSH_PROFILE_DIR, 'node_modules'))
   anchors.push(join(homedir(), '.dsh', 'profiles', process.env.DSH_PROFILE || 'desktop', 'node_modules'))
+  // The Host process does not necessarily carry DSH_* env vars (the shell tool
+  // does). Locate the installed DSH through npm's global paths and resolve ws
+  // from there, the same place the official SDK gets it.
   try {
-    const found = require.resolve('ws', { paths: anchors })
-    const mod = require(found)
-    const Impl = mod?.WebSocket || mod
-    if (typeof Impl === 'function') return Impl
+    const globalRequire = createRequire(process.execPath)
+    const dshManifest = globalRequire.resolve('@deepseek-ai/dsh/package.json', { paths: globalPaths })
+    anchors.push(dirname(dshManifest))
   } catch {
-    /* no ws in this installation: use the (unreliable) built-in as a last resort */
+    /* not a global DSH install: profile/environment anchors are the fallback */
   }
+  for (const anchor of [...new Set(anchors)]) {
+    try {
+      const found = require.resolve('ws', { paths: [anchor] })
+      const mod = require(found)
+      const Impl = mod?.WebSocket || mod
+      if (typeof Impl === 'function') return Impl
+      log(`ws at ${found} has no callable export`)
+    } catch {
+      /* try the next anchor */
+    }
+  }
+  log(`ws resolve failed with anchors=${JSON.stringify(anchors)}`)
   return globalThis.WebSocket
 }
 
@@ -90,7 +104,7 @@ export class WeComLongConnection {
     this.heartbeatMs = Math.max(5_000, Number(options.heartbeatMs) || 30_000)
     this.reconnectBaseMs = Math.max(500, Number(options.reconnectBaseMs) || 1_000)
     this.reconnectMaxMs = Math.max(this.reconnectBaseMs, Number(options.reconnectMaxMs) || 30_000)
-    this.webSocketImpl = options.webSocketImpl || resolveWebSocket()
+    this.webSocketImpl = options.webSocketImpl || resolveWebSocket(this.log)
     this.transport = this.webSocketImpl === globalThis.WebSocket ? 'builtin' : 'ws'
 
     this.ws = null
@@ -222,7 +236,8 @@ export class WeComLongConnection {
         this.handleFrame(event.data)
       })
       ws.addEventListener('error', (event) => {
-        this.lastError = String(event?.message ?? 'unknown')
+        const cause = event?.error
+        this.lastError = [event?.message, cause?.code, cause?.message].filter(Boolean).join(' | ') || 'unknown'
         this.reason = `socket error: ${this.lastError}`
         this.log(this.reason)
       })
