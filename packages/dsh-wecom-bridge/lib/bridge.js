@@ -557,8 +557,12 @@ export class Bridge {
 
   async onCardEvent(frame) {
     const event = frame?.body?.event || {}
-    const eventKey = String(event.event_key ?? '')
-    const taskId = String(event.task_id ?? '')
+    const eventKey = String(event.event_key ?? event.key ?? event.eventkey
+      ?? frame?.body?.event_key ?? frame?.body?.key ?? '')
+    const taskId = String(event.task_id ?? event.taskid ?? frame?.body?.task_id ?? '')
+    if (eventKey === '') {
+      this.log(`card event without key: body=${JSON.stringify(frame?.body ?? {}).slice(0, 600)}`)
+    }
     const identity = this.clickIdentity(frame)
     const approveMatch = /^(approve|reject):(.+)$/.exec(eventKey)
     const questionMatch = /^(qo|qt|qdone|qcustom|qskip):([^:]+)(?::(\d+))?$/.exec(eventKey)
