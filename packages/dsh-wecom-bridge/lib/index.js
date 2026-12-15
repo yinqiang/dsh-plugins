@@ -119,7 +119,14 @@ export function apply(ctx, config = {}) {
         return next()
       }
     })
+    const offQuestion = ctx.on('user-questions/request', (req, next) => {
+      try { return bridge.onUserQuestion(req, next) } catch (error) {
+        log(`user-question listener failed: ${String(error)}`)
+        return next()
+      }
+    })
     log('approval answerer registered')
+    log('user-question answerer registered')
     log(`starting: bot=${String(botId || '(unset)')} url=${String(config.wsUrl || 'wss://openws.work.weixin.qq.com')} transport=${conn.transport} state=${stateFile} bindings=${String(store.size)}`)
     api.register()
     conn.start()
@@ -130,6 +137,7 @@ export function apply(ctx, config = {}) {
       offEvent()
       offError()
       offApproval()
+      offQuestion()
       log('stopped')
       log.flush()
     }

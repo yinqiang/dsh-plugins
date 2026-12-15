@@ -208,6 +208,9 @@ export class Bridge {
     this.state = { connected: false, authenticated: false, detail: 'starting' }
     this.approvals = new Map()
     this.approvalTimeoutMs = Math.max(1_000, Number(this.config.approvalTimeoutMs) || APPROVAL_TTL_MS)
+    this.questions = new Map()
+    this.questionCards = new Map()
+    this.questionTimeoutMs = Math.max(1_000, Number(this.config.questionTimeoutMs) || APPROVAL_TTL_MS)
     this.modelLists = new Map()
     this.modelCatalogCache = { at: 0, rows: [] }
   }
@@ -269,6 +272,7 @@ export class Bridge {
     const { text, media } = this.readCallback(body)
     const content = (text || '').trim()
     if (!content && media.length === 0) return
+    if (!content.startsWith('/') && this.consumeCustomText(key, content)) return
     this.store.touch(key, { chatid, chatType, userid, lastReqId: frame.headers?.req_id })
     if (content.startsWith('/')) {
       await this.handleCommand(frame, key, content).catch((error) => {
@@ -541,45 +545,242 @@ export class Bridge {
     return Promise.race([decision, delegated])
   }
 
+  clickIdentity(frame) {
+    const single = frame?.body?.chattype !== 'group' && frame?.body?.chattype !== 2
+    const chatid = single
+      ? (frame?.body?.from?.userid || frame?.body?.chatid || '')
+      : (frame?.body?.chatid || frame?.body?.from?.userid || '')
+    return { key: chatKey(single ? 1 : 2, chatid), userid: frame?.body?.from?.userid || '' }
+  }
+
   async onCardEvent(frame) {
     const event = frame?.body?.event || {}
     const eventKey = String(event.event_key ?? '')
     const taskId = String(event.task_id ?? '')
-    const match = /^(approve|reject):(.+)$/.exec(eventKey)
-    const id = match ? match[2] : taskId
-    if (id === '' || (taskId !== '' && match && match[2] !== taskId)) {
-      this.log(`approval card click with mismatched task id ignored: ${eventKey} / ${taskId}`)
-      return
-    }
-    const pending = this.approvals.get(id)
-    if (!pending) {
-      this.log(`approval card click ignored (no pending task): ${eventKey || id}`)
+    const identity = this.clickIdentity(frame)
+    const approveMatch = /^(approve|reject):(.+)$/.exec(eventKey)
+    const questionMatch = /^(qo|qt|qdone|qcustom|qskip):([^:]+)(?::(\d+))?$/.exec(eventKey)
+
+    if (approveMatch) {
+      const id = approveMatch[2]
+      if (taskId !== '' && id !== taskId) {
+        this.log(`approval card click with mismatched task id ignored: ${eventKey} / ${taskId}`)
+        return
+      }
+      const pending = this.approvals.get(id)
+      if (!pending) { this.log(`approval card click ignored (no pending task): ${eventKey}`); return }
+      if (identity.key !== pending.key || (pending.userid && identity.userid !== pending.userid)) {
+        this.log(`approval card click from another chat/user ignored: task=${id}`)
+        return
+      }
+      const approve = approveMatch[1] === 'approve'
+      pending.settle(approve ? 'allowed-once' : 'rejected')
+      try {
+        await this.conn.updateTemplateCard(frame, {
+          card_type: 'text_notice',
+          main_title: { title: approve ? '已允许一次 ✅' : '已拒绝 ❌', desc: shortTitle(eventKey, 80) },
+          task_id: id,
+        })
+      } catch (error) {
+        this.log(`approval card update failed: ${String(error)}`)
+      }
       return
     }
 
-    const single = frame.body?.chattype !== 'group' && frame.body?.chattype !== 2
-    const chatid = single
-      ? (frame.body?.from?.userid || frame.body?.chatid || '')
-      : (frame.body?.chatid || frame.body?.from?.userid || '')
-    const key = chatKey(single ? 1 : 2, chatid)
-    const userid = frame.body?.from?.userid || ''
-    if (key !== pending.key || (pending.userid && userid !== pending.userid)) {
-      this.log(`approval card click from another chat/user ignored: task=${id}`)
+    if (questionMatch) {
+      const cardId = questionMatch[2]
+      if (taskId !== '' && cardId !== taskId) {
+        this.log(`question card click with mismatched task id ignored: ${eventKey} / ${taskId}`)
+        return
+      }
+      const ref = this.questionCards.get(cardId)
+      const pending = ref ? this.questions.get(ref.batchId) : undefined
+      if (!pending) { this.log(`question card click ignored (no pending question): ${eventKey}`); return }
+      if (identity.key !== pending.key || (pending.userid && identity.userid !== pending.userid)) {
+        this.log(`question card click from another chat/user ignored: task=${cardId}`)
+        return
+      }
+      if (pending.currentCard !== cardId) {
+        this.log(`stale question card click ignored: task=${cardId}`)
+        return
+      }
+      await this.onQuestionClick(pending, cardId, questionMatch[1], Number(questionMatch[3] ?? -1), frame)
       return
     }
 
-    const approve = match ? match[1] === 'approve' : eventKey.startsWith('approve')
-    const outcome = approve ? 'allowed-once' : 'rejected'
-    pending.settle(outcome)
+    this.log(`card click ignored (unknown key): ${eventKey || taskId}`)
+  }
+
+  pendingQuestions() {
+    return this.questions.size
+  }
+
+  questionCard(taskId, question, selected) {
+    const options = Array.isArray(question.options) ? question.options : []
+    const multi = question.multiSelect === true
+    const limit = multi ? 3 : 4
+    const buttons = []
+    for (let index = 0; index < Math.min(options.length, limit); index += 1) {
+      const chosen = selected.includes(index)
+      buttons.push({
+        text: shortTitle(`${chosen ? '✓ ' : ''}${String(options[index].label || '')}`, 10),
+        key: `${multi ? 'qt' : 'qo'}:${taskId}:${index}`,
+        style: chosen ? 2 : 1,
+      })
+    }
+    if (multi) buttons.push({ text: '提交', key: `qdone:${taskId}`, style: 1 })
+    buttons.push({ text: '自定义', key: `qcustom:${taskId}`, style: 3 })
+    buttons.push({ text: '跳过', key: `qskip:${taskId}`, style: 4 })
+    const detail = [question.question, question.detail].filter(Boolean).join(' · ')
+    return {
+      card_type: 'button_interaction',
+      main_title: { title: shortTitle(question.header || question.question || '请选择', 26), desc: shortTitle(detail, 60) },
+      button_list: buttons,
+      task_id: taskId,
+    }
+  }
+
+  async sendQuestionCard(pending, index) {
+    const cardId = randomUUID()
+    pending.currentCard = cardId
+    pending.cardTasks.add(cardId)
+    this.questionCards.set(cardId, { batchId: pending.id, index })
+    try {
+      await this.conn.sendTemplateCard(pending.target, this.questionCard(cardId, pending.questions[index], [...pending.selections]))
+    } catch (error) {
+      this.log(`question card send failed: ${String(error)}; delegating to GUI`)
+      void pending.fallback()
+    }
+  }
+
+  async onQuestionClick(pending, cardId, action, index, frame) {
+    const question = pending.questions[pending.index]
+    const options = Array.isArray(question.options) ? question.options : []
+    if ((action === 'qo' || action === 'qt') && (index < 0 || index >= options.length)) {
+      this.log(`question option out of range: ${index}`)
+      return
+    }
+    if (action === 'qt') {
+      if (pending.selections.has(index)) pending.selections.delete(index)
+      else pending.selections.add(index)
+      try {
+        await this.conn.updateTemplateCard(frame, this.questionCard(cardId, question, [...pending.selections]))
+      } catch (error) {
+        this.log(`question card refresh failed: ${String(error)}`)
+      }
+      return
+    }
+    if (action === 'qcustom') {
+      pending.awaitingCustom = question.id
+      try {
+        await this.conn.updateTemplateCard(frame, {
+          card_type: 'text_notice',
+          main_title: { title: '请输入自定义答案', desc: '下一条文字消息会作为本题答案。' },
+          task_id: cardId,
+        })
+      } catch (error) {
+        this.log(`question card update failed: ${String(error)}`)
+      }
+      return
+    }
+
+    let selected = []
+    let custom
+    if (action === 'qo') selected = [options[index].label]
+    else if (action === 'qdone') selected = [...pending.selections].sort((a, b) => a - b).map((at) => options[at].label)
+    else if (action === 'qskip') selected = []
+    await this.finishQuestion(pending, cardId, frame, selected, custom)
+  }
+
+  async finishQuestion(pending, cardId, frame, selected, custom) {
+    const question = pending.questions[pending.index]
+    pending.answers.push({ id: question.id, selected, ...(custom === undefined ? {} : { custom }) })
+    pending.selections = new Set()
+    pending.awaitingCustom = null
+    this.questionCards.delete(cardId)
+    pending.cardTasks.delete(cardId)
     try {
       await this.conn.updateTemplateCard(frame, {
         card_type: 'text_notice',
-        main_title: { title: approve ? '已允许一次 ✅' : '已拒绝 ❌', desc: shortTitle(eventKey, 80) },
-        task_id: id,
+        main_title: { title: '已记录 ✅', desc: shortTitle(selected.join('、') || (custom || '跳过'), 60) },
+        task_id: cardId,
       })
     } catch (error) {
-      this.log(`approval card update failed: ${String(error)}`)
+      this.log(`question card update failed: ${String(error)}`)
     }
+    pending.index += 1
+    if (pending.index < pending.questions.length) await this.sendQuestionCard(pending, pending.index)
+    else pending.settle({ answers: pending.answers })
+  }
+
+  consumeCustomText(key, text) {
+    for (const pending of this.questions.values()) {
+      if (pending.key !== key || pending.awaitingCustom === null) continue
+      const cardId = pending.currentCard
+      pending.awaitingCustom = null
+      void this.finishQuestion(pending, cardId, { headers: { req_id: 'custom' } }, [], text)
+      return true
+    }
+    return false
+  }
+
+  async onUserQuestion(req, next) {
+    const delegate = typeof next === 'function' ? next : async () => ({ answers: [] })
+    const sessionId = req?.agent?.id
+    const key = this.store.keyForSession(sessionId)
+    if (!key || !this.conn.ready) return delegate()
+    const questions = Array.isArray(req?.questions) ? req.questions : []
+    if (questions.length === 0) return delegate()
+    const binding = this.store.get(key)
+    const target = this.targetFor(key)
+    if (!target) return delegate()
+
+    const id = randomUUID()
+    let resolveDecision
+    const decision = new Promise((resolve) => { resolveDecision = resolve })
+    let resolveDelegated
+    const delegated = new Promise((resolve) => { resolveDelegated = resolve })
+    let settled = false
+    let timer = null
+    let onAbort
+    const cleanup = () => {
+      if (timer !== null) clearTimeout(timer)
+      if (req?.signal && onAbort) req.signal.removeEventListener('abort', onAbort)
+      for (const cardId of pending.cardTasks) this.questionCards.delete(cardId)
+      this.questions.delete(id)
+    }
+    const settle = (answer) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolveDecision(answer)
+    }
+    const fallback = async () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      try { resolveDelegated(await delegate()) } catch (error) {
+        this.log(`user-question delegate failed: ${String(error)}`)
+        resolveDelegated({ answers: [] })
+      }
+    }
+
+    const pending = {
+      id, key, target, userid: binding?.userid || '', questions,
+      index: 0, answers: [], selections: new Set(), awaitingCustom: null,
+      cardTasks: new Set(), currentCard: '', settle, fallback,
+    }
+    onAbort = () => fallback()
+    if (req?.signal?.aborted) return delegate()
+    req?.signal?.addEventListener('abort', onAbort, { once: true })
+    timer = setTimeout(() => {
+      this.log(`user question ${id} timed out; delegating to GUI`)
+      void fallback()
+    }, this.questionTimeoutMs)
+    timer.unref?.()
+    this.questions.set(id, pending)
+    await this.sendQuestionCard(pending, 0)
+    return Promise.race([decision, delegated])
   }
 
   async modelCatalog() {
@@ -846,6 +1047,9 @@ export class Bridge {
     this.progress.clear()
     for (const entry of [...this.approvals.values()]) entry.fallback()
     this.approvals.clear()
+    for (const entry of [...this.questions.values()]) entry.fallback()
+    this.questions.clear()
+    this.questionCards.clear()
   }
 }
 

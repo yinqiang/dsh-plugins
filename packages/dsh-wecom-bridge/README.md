@@ -13,6 +13,7 @@ No public IP, no callback URL, no AES signature handshake, and no npm dependenci
 - **Quiet message flow (ack + results + decisions)**: one `收到，正在处理…` acknowledgement on the callback, then no thinking preview, no `stream` refreshes, no tool/step/todo/compaction lines. A turn produces **one** `aibot_respond_msg` markdown reply with the final assistant answer (or `aibot_send_msg` markdown when there is no callback window, e.g. GUI-started work). Only explicit decisions (`approval/asked`, `approval/decided`, `goal/change`, `plan/mode`, capped at 3 per run) and errors add messages. The acknowledgement shares the run's serial queue so replies under one `req_id` wait for their ack. This avoids WeCom's 30/min + 1000/hour budget, 10-minute stream window, ~85 intermediate-frame cap and full-content refresh semantics.
 - **Approval buttons**: when a bound Session asks for tool approval, that chat receives a `button_interaction` card with `允许一次` / `拒绝`. A click settles the DSH approval and updates the card with the decision. Clicks from another chat or user are ignored; if sending fails, the Session is unbound, or nobody answers before `approvalTimeoutMs`, the request is left to the normal GUI answerer.
 - **Model switching from chat**: `/models` lists the available provider/model routes with the current default; `/models <n>` or `/models <provider>/<model>` switches the bound Session and remembers the choice as the default.
+- **In-chat choices and decisions**: `ask_user_question` prompts and plan reviews for a bound Session become WeCom button cards. Single choice picks an option, multi-select toggles options then submits, `自定义` takes the next chat message as free-text input, and plan review returns the approve label. Requests from unbound Sessions or ones that time out stay with the GUI answerer.
 - **File operations**: inbound files/images/videos are downloaded, decrypted (per-file `aeskey`, AES-256-CBC, 32-byte PKCS#7), staged through `ctx.fileUploads.uploadStream` as prompt file receipts, and copied into `<cwd>/.dsh-wecom-inbox/`. `/get` reads a file from the Session's composed filesystem and uploads it back over `aibot_upload_media_init/chunk/finish` + `aibot_send_msg`. `/files`, `/read`, `/write` cover listing, reading and writing.
 - **Commands**: `/new`, `/sessions`, `/use`, `/status`, `/stop`, `/progress`, `/files`, `/read`, `/write`, `/get`, `/whoami`, `/help`.
 
@@ -75,6 +76,7 @@ The Secret is read from the credential seam (which also sees the process environ
 | `wsUrl` | `wss://openws.work.weixin.qq.com` | Override for private deployments. |
 | `heartbeatMs` | `30000` | `ping` interval; two unanswered pings reconnect. |
 | `approvalTimeoutMs` | `300000` | How long to wait for an approval card click before leaving the decision to the GUI (minimum `1000`). |
+| `questionTimeoutMs` | `300000` | How long to wait for a question card answer before leaving it to the GUI (minimum `1000`). |
 | `defaultCwd` | `''` | Working directory for newly created Sessions. |
 | `progress` | `true` | Global switch for result/decision pushes; `/progress off` overrides per chat. |
 | `ackText` | `收到，正在处理…` | Acknowledgement sent when a requirement is accepted; always sent, even with `progress: false`. |
@@ -105,6 +107,8 @@ Send any text, file, image or mixed message to the bot and it becomes a `session
 | `/help` | Grouped markdown list of every command (会话 / 文件 / 其他). |
 
 When DSH asks for approval in a bound Session, a button card appears in that chat. Tap `允许一次` to approve that one tool call, or `拒绝` to reject it; the card then shows the result. The buttons only work in the chat bound to that Session and expire after `approvalTimeoutMs`.
+
+When the agent asks a question or submits a plan for review, the chat also receives a button card. Pick an option (or several, then `提交`), tap `自定义` and send a text message for free-form input, or `跳过` to leave it blank. Plan review uses the same options and returns the approve label when chosen. Unanswered cards expire after `questionTimeoutMs` and the GUI answerer takes over.
 
 ## How it is wired
 
