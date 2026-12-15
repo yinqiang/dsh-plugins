@@ -679,6 +679,7 @@ export class Bridge {
     }
     if (action === 'qcustom') {
       pending.awaitingCustom = question.id
+      pending.customFrame = frame
       try {
         await this.conn.updateTemplateCard(frame, {
           card_type: 'text_notice',
@@ -725,7 +726,9 @@ export class Bridge {
       if (pending.key !== key || pending.awaitingCustom === null) continue
       const cardId = pending.currentCard
       pending.awaitingCustom = null
-      void this.finishQuestion(pending, cardId, { headers: { req_id: 'custom' } }, [], text)
+      const frame = pending.customFrame || { headers: { req_id: '' } }
+      pending.customFrame = undefined
+      void this.finishQuestion(pending, cardId, frame, [], text)
       return true
     }
     return false
