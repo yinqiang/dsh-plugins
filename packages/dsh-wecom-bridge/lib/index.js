@@ -98,6 +98,7 @@ export function apply(ctx, config = {}) {
   conn.onState = (state) => bridge.onState(state)
   conn.onEvent = (frame) => {
     const kind = frame.body?.event?.eventtype ?? frame.body?.eventtype
+    if (kind === 'template_card_event') return bridge.onCardEvent(frame)
     if (kind !== 'enter_chat') return Promise.resolve()
     const welcome = config.welcomeText || '你好，我是 DSH 桥接机器人。直接发送需求即可，发送 /help 查看命令。'
     return conn.command('aibot_respond_welcome_msg',
@@ -112,6 +113,13 @@ export function apply(ctx, config = {}) {
     const offError = ctx.on('api-session/error', (sessionId, message) => {
       try { bridge.onSessionError(sessionId, message) } catch (error) { log(`session error notify failed: ${String(error)}`) }
     })
+    const offApproval = ctx.on('approval/request', (req, next) => {
+      try { return bridge.onApproval(req, next) } catch (error) {
+        log(`approval listener failed: ${String(error)}`)
+        return next()
+      }
+    })
+    log('approval answerer registered')
     log(`starting: bot=${String(botId || '(unset)')} url=${String(config.wsUrl || 'wss://openws.work.weixin.qq.com')} transport=${conn.transport} state=${stateFile} bindings=${String(store.size)}`)
     api.register()
     conn.start()
@@ -121,6 +129,7 @@ export function apply(ctx, config = {}) {
       bridge.dispose()
       offEvent()
       offError()
+      offApproval()
       log('stopped')
       log.flush()
     }

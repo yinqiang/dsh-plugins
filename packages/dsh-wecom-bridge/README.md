@@ -11,6 +11,7 @@ No public IP, no callback URL, no AES signature handshake, and no npm dependenci
 - One outbound `wss://openws.work.weixin.qq.com` connection, authenticated with `aibot_subscribe`, kept alive by a 30-second `ping`, reconnected with exponential backoff (1s → 30s cap), with `msgid` deduplication and acknowledgement correlation by `req_id`.
 - **Multiple sessions**: each single chat or group binds to its own DSH Session. Bindings live in `~/.dsh/dsh-wecom-bridge/state.json` and survive restarts. Work started in the GUI also delivers its result to the bound chat.
 - **Quiet message flow (ack + results + decisions)**: one `收到，正在处理…` acknowledgement on the callback, then no thinking preview, no `stream` refreshes, no tool/step/todo/compaction lines. A turn produces **one** `aibot_respond_msg` markdown reply with the final assistant answer (or `aibot_send_msg` markdown when there is no callback window, e.g. GUI-started work). Only explicit decisions (`approval/asked`, `approval/decided`, `goal/change`, `plan/mode`, capped at 3 per run) and errors add messages. The acknowledgement shares the run's serial queue so replies under one `req_id` wait for their ack. This avoids WeCom's 30/min + 1000/hour budget, 10-minute stream window, ~85 intermediate-frame cap and full-content refresh semantics.
+- **Approval buttons**: when a bound Session asks for tool approval, that chat receives a `button_interaction` card with `允许一次` / `拒绝`. A click settles the DSH approval and updates the card with the decision. Clicks from another chat or user are ignored; if sending fails, the Session is unbound, or nobody answers before `approvalTimeoutMs`, the request is left to the normal GUI answerer.
 - **File operations**: inbound files/images/videos are downloaded, decrypted (per-file `aeskey`, AES-256-CBC, 32-byte PKCS#7), staged through `ctx.fileUploads.uploadStream` as prompt file receipts, and copied into `<cwd>/.dsh-wecom-inbox/`. `/get` reads a file from the Session's composed filesystem and uploads it back over `aibot_upload_media_init/chunk/finish` + `aibot_send_msg`. `/files`, `/read`, `/write` cover listing, reading and writing.
 - **Commands**: `/new`, `/sessions`, `/use`, `/status`, `/stop`, `/progress`, `/files`, `/read`, `/write`, `/get`, `/whoami`, `/help`.
 
@@ -72,6 +73,7 @@ The Secret is read from the credential seam (which also sees the process environ
 | `qrSource` | `dsh-wecom-bridge` | `source` query value for the QR onboarding endpoints. |
 | `wsUrl` | `wss://openws.work.weixin.qq.com` | Override for private deployments. |
 | `heartbeatMs` | `30000` | `ping` interval; two unanswered pings reconnect. |
+| `approvalTimeoutMs` | `300000` | How long to wait for an approval card click before leaving the decision to the GUI (minimum `1000`). |
 | `defaultCwd` | `''` | Working directory for newly created Sessions. |
 | `progress` | `true` | Global switch for result/decision pushes; `/progress off` overrides per chat. |
 | `ackText` | `收到，正在处理…` | Acknowledgement sent when a requirement is accepted; always sent, even with `progress: false`. |
@@ -99,6 +101,8 @@ Send any text, file, image or mixed message to the bot and it becomes a `session
 | `/get <路径>` | Upload that file and send it back as a WeCom file message. |
 | `/whoami` | Show chatid / userid / chat_type for allowlist setup. |
 | `/help` | Grouped markdown list of every command (会话 / 文件 / 其他). |
+
+When DSH asks for approval in a bound Session, a button card appears in that chat. Tap `允许一次` to approve that one tool call, or `拒绝` to reject it; the card then shows the result. The buttons only work in the chat bound to that Session and expire after `approvalTimeoutMs`.
 
 ## How it is wired
 

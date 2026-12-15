@@ -409,6 +409,17 @@ export class WeComLongConnection {
     return this.sendProactive(target, markdownBody(content))
   }
 
+  /** Proactively publish a button card into a chat (no message callback needed). */
+  sendTemplateCard(target, card) {
+    return this.sendProactive(target, { msgtype: 'template_card', template_card: card })
+  }
+
+  /** Replace a card after a button click; keeps the click frame's req_id. */
+  updateTemplateCard(frame, card) {
+    return this.command('aibot_respond_update_msg',
+      { msgtype: 'template_card', template_card: card }, frame?.headers?.req_id)
+  }
+
   replyMedia(frame, type, mediaId) {
     return this.reply(frame, mediaBody(type, mediaId))
   }

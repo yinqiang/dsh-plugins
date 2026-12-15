@@ -100,6 +100,7 @@ export function createConfigApi({ ctx, config, conn, store, bridge, log, diagnos
       authenticated: bridge.state.authenticated,
       detail: bridge.state.detail,
       bindings: store.size,
+      approvals: bridge.pendingApprovals(),
       wsUrl: conn.url,
       qrSource: source,
       version: PACKAGE.version,

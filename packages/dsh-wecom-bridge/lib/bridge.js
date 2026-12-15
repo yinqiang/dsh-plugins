@@ -25,6 +25,7 @@ import { chatKey } from './store.js'
 
 const MESSAGE_BYTES = 20_480
 const REPLY_WINDOW_MS = 23 * 60 * 60 * 1000
+const APPROVAL_TTL_MS = 5 * 60 * 1000
 const MAX_DECISIONS_PER_RUN = 3
 const errorText = (error) => String(error?.message ?? error)
 
@@ -205,6 +206,8 @@ export class Bridge {
     this.log = log || (() => {})
     this.progress = new Progress(this)
     this.state = { connected: false, authenticated: false, detail: 'starting' }
+    this.approvals = new Map()
+    this.approvalTimeoutMs = Math.max(1_000, Number(this.config.approvalTimeoutMs) || APPROVAL_TTL_MS)
   }
 
   onState(next) {
@@ -447,6 +450,132 @@ export class Bridge {
       .catch((error) => this.log(`error notify failed: ${String(error)}`))
   }
 
+  pendingApprovals() {
+    return this.approvals.size
+  }
+
+  approvalCard(taskId, toolName, reason) {
+    const tool = shortTitle(String(toolName || 'tool'), 40)
+    const detail = shortTitle(String(reason || ''), 120)
+    return {
+      card_type: 'button_interaction',
+      main_title: {
+        title: 'DSH 审批请求',
+        desc: [tool, detail].filter(Boolean).join('：'),
+      },
+      button_list: [
+        { text: '允许一次', key: `approve:${taskId}`, style: 1 },
+        { text: '拒绝', key: `reject:${taskId}`, style: 2 },
+      ],
+      task_id: taskId,
+    }
+  }
+
+  /**
+   * Claim an approval only for a WeCom-bound Session. Anything else is handed
+   * back to the normal answerer chain so an approval never hangs because of us.
+   */
+  async onApproval(req, next) {
+    const delegate = typeof next === 'function' ? next : async () => 'unavailable'
+    const sessionId = req?.agent?.id
+    const key = this.store.keyForSession(sessionId)
+    if (!key || !this.conn.ready) return delegate()
+    const binding = this.store.get(key)
+    const target = this.targetFor(key)
+    if (!target) return delegate()
+
+    const taskId = randomUUID()
+    const reason = req?.displayReason?.zh || req?.displayReason?.en || req?.reason || ''
+    let resolveDecision
+    const decision = new Promise((resolve) => { resolveDecision = resolve })
+    let resolveDelegated
+    const delegated = new Promise((resolve) => { resolveDelegated = resolve })
+    let settled = false
+    let timer = null
+    let onAbort
+
+    const cleanup = () => {
+      if (timer !== null) clearTimeout(timer)
+      if (req?.signal && onAbort) req.signal.removeEventListener('abort', onAbort)
+      this.approvals.delete(taskId)
+    }
+    const settle = (outcome) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolveDecision(outcome)
+    }
+    const fallback = async () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      try { resolveDelegated(await delegate()) } catch (error) {
+        this.log(`approval delegate failed: ${String(error)}`)
+        resolveDelegated('unavailable')
+      }
+    }
+
+    onAbort = () => settle('cancelled')
+    if (req?.signal?.aborted) return delegate()
+    req?.signal?.addEventListener('abort', onAbort, { once: true })
+    timer = setTimeout(() => {
+      this.log(`approval ${taskId} timed out; delegating to GUI`)
+      void fallback()
+    }, this.approvalTimeoutMs)
+    timer.unref?.()
+
+    this.approvals.set(taskId, { key, target, userid: binding?.userid || '', settle, fallback })
+    try {
+      await this.conn.sendTemplateCard(target, this.approvalCard(taskId, req?.toolName, reason))
+      this.log(`approval card sent: task=${taskId} session=${String(sessionId)} chat=${key}`)
+    } catch (error) {
+      this.log(`approval card failed: ${String(error)}; delegating to GUI`)
+      void fallback()
+    }
+    return Promise.race([decision, delegated])
+  }
+
+  async onCardEvent(frame) {
+    const event = frame?.body?.event || {}
+    const eventKey = String(event.event_key ?? '')
+    const taskId = String(event.task_id ?? '')
+    const match = /^(approve|reject):(.+)$/.exec(eventKey)
+    const id = match ? match[2] : taskId
+    if (id === '' || (taskId !== '' && match && match[2] !== taskId)) {
+      this.log(`approval card click with mismatched task id ignored: ${eventKey} / ${taskId}`)
+      return
+    }
+    const pending = this.approvals.get(id)
+    if (!pending) {
+      this.log(`approval card click ignored (no pending task): ${eventKey || id}`)
+      return
+    }
+
+    const single = frame.body?.chattype !== 'group' && frame.body?.chattype !== 2
+    const chatid = single
+      ? (frame.body?.from?.userid || frame.body?.chatid || '')
+      : (frame.body?.chatid || frame.body?.from?.userid || '')
+    const key = chatKey(single ? 1 : 2, chatid)
+    const userid = frame.body?.from?.userid || ''
+    if (key !== pending.key || (pending.userid && userid !== pending.userid)) {
+      this.log(`approval card click from another chat/user ignored: task=${id}`)
+      return
+    }
+
+    const approve = match ? match[1] === 'approve' : eventKey.startsWith('approve')
+    const outcome = approve ? 'allowed-once' : 'rejected'
+    pending.settle(outcome)
+    try {
+      await this.conn.updateTemplateCard(frame, {
+        card_type: 'text_notice',
+        main_title: { title: approve ? '已允许一次 ✅' : '已拒绝 ❌', desc: shortTitle(eventKey, 80) },
+        task_id: id,
+      })
+    } catch (error) {
+      this.log(`approval card update failed: ${String(error)}`)
+    }
+  }
+
   async handleCommand(frame, key, line) {
     const [raw, ...args] = line.split(/\s+/)
     const command = raw.toLowerCase()
@@ -629,6 +758,8 @@ export class Bridge {
 
   dispose() {
     this.progress.clear()
+    for (const entry of [...this.approvals.values()]) entry.fallback()
+    this.approvals.clear()
   }
 }
 
