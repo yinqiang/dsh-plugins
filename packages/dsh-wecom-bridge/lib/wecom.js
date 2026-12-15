@@ -416,8 +416,9 @@ export class WeComLongConnection {
 
   /** Replace a card after a button click; keeps the click frame's req_id. */
   updateTemplateCard(frame, card) {
+    const body = { card_action: { type: 0 }, ...card }
     return this.command('aibot_respond_update_msg',
-      { response_type: 'update_template_card', template_card: card }, frame?.headers?.req_id)
+      { response_type: 'update_template_card', template_card: body }, frame?.headers?.req_id)
   }
 
   replyMedia(frame, type, mediaId) {
