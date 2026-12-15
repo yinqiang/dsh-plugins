@@ -905,6 +905,8 @@ export class Bridge {
         `chat key: \`${key}\`\nuserid: \`${binding?.userid || ''}\`\nchatid: \`${binding?.chatid || ''}\`\nchat_type: ${String(binding?.chatType ?? 1)}`)
       case '/status': return this.commandStatus(frame, key, binding)
       case '/new': return this.commandNew(frame, key, argument)
+      case '/clear': return this.commandClear(frame, key, binding)
+      case '/compact': return this.commandCompact(frame, key, binding)
       case '/sessions': return this.commandSessions(frame, key)
       case '/use': return this.commandUse(frame, key, argument)
       case '/models': return this.commandModels(frame, key, argument)
@@ -948,6 +950,36 @@ export class Bridge {
     if (!sessionId) throw new Error('create returned no sessionId')
     this.store.bind(key, sessionId)
     await this.answerTo(frame, key, `✅ 已新建并绑定 DSH 会话 \`${sessionId}\`${cwd ? `，工作目录 \`${cwd}\`` : ''}`)
+  }
+
+  async commandClear(frame, key, binding) {
+    if (binding?.sessionId) {
+      try {
+        await this.ctx.sessionController.cancel({ sessionId: binding.sessionId })
+      } catch (error) {
+        this.log(`clear cancel failed: ${String(error)}`)
+      }
+    }
+    const request = this.config.defaultCwd ? { cwd: this.config.defaultCwd } : {}
+    const created = await this.ctx.sessionController.create(request)
+    const sessionId = created?.sessionId
+    if (!sessionId) throw new Error('create returned no sessionId')
+    this.store.bind(key, sessionId)
+    await this.answerTo(frame, key,
+      `✅ 已清空并绑定新的 DSH 会话 \`${sessionId}\`；旧会话保留但不再接收此聊天的消息。`)
+  }
+
+  async commandCompact(frame, key, binding) {
+    if (!binding?.sessionId) throw new Error('当前会话未绑定，先发一条需求或用 /new')
+    const commands = this.service('commands')
+    if (!commands || typeof commands.execute !== 'function') throw new Error('命令服务在当前组合中不可用')
+    const resolved = await this.ctx.sessionController.resolveAgent(binding.sessionId)
+    const agent = resolved?.agent
+    if (!agent) throw new Error('会话当前没有可执行的 Agent')
+    const execution = await commands.execute(agent, '/compact', [], this.signal)
+    if (!execution) throw new Error('/compact 命令在当前组合中不可用')
+    const text = execution.result?.text || (execution.result?.kind === 'success' ? '压缩完成' : '压缩失败')
+    await this.answerTo(frame, key, text)
   }
 
   /**
@@ -1091,6 +1123,8 @@ const HELP = [
   '',
   '**会话**',
   '- `/new [目录]` 新建并绑定会话',
+  '- `/clear` 清空当前聊天并绑定一个新会话',
+  '- `/compact` 压缩当前会话的历史',
   '- `/sessions` 按名称列出会话',
   '- `/use <编号|ID>` 切换到已有会话',
   '- `/models [编号|provider/model]` 列出/切换当前会话模型',
